@@ -771,12 +771,14 @@ ul,ol{margin:0;padding:0;list-style:none;}
 .toast.is-show{opacity:1;visibility:visible;transform:translate(-50%,0);}
 
 /* ───────────────── 스크롤 등장 ───────────────── */
-.reveal{
+/* JS가 있을 때만 숨겼다가 등장시킵니다 (JS 없으면 그대로 보입니다) */
+.reveal{opacity:1;transform:none;}
+.js .reveal{
   opacity:0;transform:translateY(18px);
   transition:opacity .7s var(--ease), transform .7s var(--ease);
   will-change:opacity,transform;
 }
-.reveal.is-in{opacity:1;transform:none;}
+.js .reveal.is-in{opacity:1;transform:none;}
 
 /* ───────────────── 반응형 ───────────────── */
 @media (min-width:560px){

@@ -105,6 +105,8 @@
 
     /* 히어로 카운트업 */
     var counters = document.querySelectorAll('.count');
+    /* HTML에는 최종 수치가 들어 있으므로, 애니메이션을 할 때만 0부터 시작합니다. */
+    counters.forEach(function (el) { el.textContent = '0'; });
     if ('IntersectionObserver' in window) {
       var co = new IntersectionObserver(function (entries) {
         entries.forEach(function (entry) {
