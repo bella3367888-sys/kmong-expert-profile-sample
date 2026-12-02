@@ -22,7 +22,7 @@ npm run build
 npm start
 ```
 
-브라우저에서 **http://localhost:3000** 을 엽니다. 다음부터는 `npm start`만 하면 됩니다.
+브라우저에서 **http://127.0.0.1:3000** 을 엽니다. 다음부터는 `npm start`만 하면 됩니다.
 (끌 때는 명령 창에서 Ctrl+C)
 
 ## 3. 설정
