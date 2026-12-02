@@ -1,36 +1,77 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 기사 작성 도우미 (1차: 보도자료 기사)
 
-## Getting Started
+네이버 메일로 받은 보도자료(한글·PDF·워드)를 골라 **기사 초안**을 만들고,
+문장마다 **원문과 대조한 결과(✓ / △ / ⚠)** 를 보여 주는 PC용 프로그램입니다.
+본인 PC에서만 실행되며, 메일·키·기사 기록은 모두 이 폴더의 `data/`에 저장됩니다.
 
-First, run the development server:
+## 1. 처음 한 번 준비
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+1. **Node.js 설치** — https://nodejs.org 에서 LTS 버전(22 이상)을 설치합니다.
+2. **네이버 메일 IMAP 켜기**
+   - 네이버 메일 → 왼쪽 아래 ⚙ 환경설정 → **POP3/IMAP 설정** → **IMAP/SMTP 설정** 탭 → **사용함** → 저장
+   - 네이버 **2단계 인증**을 쓰고 있다면: 네이버 내정보 → 보안설정 → 2단계 인증 관리 → **애플리케이션 비밀번호** 생성 → 이 비밀번호를 프로그램에 넣습니다.
+3. **Claude API 키 만들기** — https://console.anthropic.com 에 가입 → 결제 수단 등록 → API Keys에서 키 생성 (`sk-ant-`로 시작)
+
+## 2. 설치와 실행
+
+이 폴더(`news-writer`)에서 명령 프롬프트(또는 터미널)를 열고:
+
+```
+npm install
+npm run build
+npm start
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+브라우저에서 **http://localhost:3000** 을 엽니다. 다음부터는 `npm start`만 하면 됩니다.
+(끌 때는 명령 창에서 Ctrl+C)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 3. 설정
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+상단 **설정** 메뉴에서:
+- 네이버 메일 주소와 비밀번호(또는 앱 비밀번호) → **메일 연결 확인**
+- Claude API 키 → **키 확인**
+- 바이라인 이름
+- **문체 예시**: 직접 쓴 기사 3~10건을 하나씩 붙여넣으면 그 문체(문장 길이, 어미, 숫자 표기)를 따라 씁니다. 예시 내용은 기사에 쓰지 않습니다.
 
-## Learn More
+**출입처** 메뉴에서 기관별로 보도자료를 보내는 메일 주소나 도메인(예: `@mokpo.go.kr`)을 적어 두면, 보도자료함에 출입처 이름이 자동으로 붙습니다.
 
-To learn more about Next.js, take a look at the following resources:
+## 4. 쓰는 법
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. **보도자료함** — [새 보도자료 확인]을 누르면 최근 메일 중 보도자료로 보이는 메일(한글·PDF·워드 첨부, 제목에 "보도자료", 출입처 발신)이 나옵니다.
+2. 기사로 쓸 첨부를 체크하고 분량(단신/일반/상세)을 고른 뒤 **[선택한 보도자료로 기사 초안 만들기]**. 한 건에 1~2분 걸립니다.
+3. **작업 화면**
+   - 문장을 누르면 오른쪽 원문에서 근거 부분이 노랗게 표시됩니다.
+   - ✓ 원문과 일치 · △ 일부만 확인 · ⚠ 근거 확인 안 됨(숫자가 원문과 다르면 자동으로 ⚠)
+   - [문장 편집]으로 고친 뒤 **[다시 검증]**, **[저장]**
+   - **[복사(송고용)]**: 출처 번호 없이 기사만 / **[복사(검토용)]**: 출처 번호·검증 표시·출처 목록 포함
+   - **[워드 저장]**: 검토용 워드 파일(⚠ 문장은 노란 형광)
+   - 첨부 사진은 아래에서 [사진 저장]으로 내려받습니다.
+4. 메일이 아닌 경로로 받은 자료는 **파일 올리기**에서 끌어다 놓거나 붙여넣습니다.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 5. 꼭 알아 둘 점
 
-## Deploy on Vercel
+- **⚠ 표시 문장은 반드시 원문을 직접 확인**하세요. △도 확인을 권합니다. 최종 판단은 기자에게 있습니다.
+- 메일함은 **읽기만** 합니다. 메일을 지우거나 옮기지 않고, 읽음 표시도 바꾸지 않습니다. 받은편지함(INBOX)만 확인합니다.
+- 전화번호·이메일·주민번호 형태는 기사에서 자동으로 가려집니다.
+- 사건·수사·재판 보도자료는 피의자 익명, 무죄추정 표현, 피해자 신원 보호 규칙을 적용해 씁니다.
+- 한글 파일을 읽지 못하면(배포용·암호 문서 등) 한글에서 PDF로 저장해 [파일 올리기]로 올려 주세요. 스캔 PDF는 글자를 읽을 수 없으니 내용을 붙여넣어 주세요.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## 6. 비용
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Claude API 사용료가 기사 한 건당 **대략 200~500원** 나올 것으로 예상합니다(초안 작성 + 검증 2회 호출, 보도자료 길이에 따라 다름).
+실제 금액은 console.anthropic.com 의 Usage 화면에서 확인할 수 있습니다. *(첫 실사용 후 실측값으로 고칠 예정)*
+
+## 7. 문제가 생기면
+
+| 증상 | 해결 |
+|---|---|
+| 메일 로그인 실패 | IMAP 사용 켜기, 2단계 인증이면 앱 비밀번호 사용 |
+| "설정에서 Claude API 키를 확인하세요" | 키 오타·결제 수단 확인 |
+| 보도자료가 목록에 안 보임 | 기간을 늘리거나, 받은편지함이 아닌 폴더로 자동 분류됐는지 확인 |
+| `npm install` 오류 | Node.js LTS(22 이상)인지 확인 |
+
+## 개발자용
+
+- 테스트: `npm test` (단위·API) / `npm run build && npm run test:e2e` (화면)
+- 데이터 위치 바꾸기: `NW_DATA_DIR`, `NW_DB_PATH`, `NW_SETTINGS_PATH`
+- 설계: `../docs/superpowers/specs/2026-12-02-news-writer-design.md`

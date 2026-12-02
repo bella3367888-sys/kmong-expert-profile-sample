@@ -90,3 +90,7 @@ python3 -m http.server 8000
 ---
 
 제작: 2026 · 포트폴리오 샘플
+
+## 부록: news-writer 폴더
+
+`news-writer/`는 이 프로필 샘플과 별개인 **기사 작성 도우미** 프로그램입니다. 사용법은 [news-writer/README.md](news-writer/README.md)를 보세요.
