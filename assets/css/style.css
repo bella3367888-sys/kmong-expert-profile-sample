@@ -120,11 +120,12 @@ ul,ol{margin:0;padding:0;list-style:none;}
   display:flex;flex-direction:column;
   font-weight:800;font-size:1.02rem;letter-spacing:-.04em;line-height:1.15;
 }
+.brand__name{display:inline-flex;align-items:baseline;}
 .brand__text small{
   font-size:.62rem;font-weight:600;letter-spacing:.08em;
   text-transform:uppercase;color:var(--slate-2);line-height:1.6;
 }
-.brand__dot{color:var(--accent);}
+.brand__dot{color:var(--accent);font-style:normal;}
 
 .nav{display:none;align-items:center;gap:6px;}
 .nav > a{
