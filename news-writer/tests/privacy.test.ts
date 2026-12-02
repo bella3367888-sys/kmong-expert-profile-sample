@@ -24,3 +24,13 @@ describe("maskPII", () => {
     expect(maskPII("119 신고 후 15분")).toBe("119 신고 후 15분");
   });
 });
+
+describe("maskPII 연도 범위", () => {
+  it("연도 범위는 전화번호로 가리지 않는다", () => {
+    expect(maskPII("1990-2020년 자료")).toBe("1990-2020년 자료");
+  });
+  it("대표번호는 가린다", () => {
+    expect(maskPII("콜센터 1588-1234")).toBe("콜센터 [전화번호]");
+    expect(maskPII("1644-0000")).toBe("[전화번호]");
+  });
+});

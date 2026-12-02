@@ -4,7 +4,7 @@ import type { Browser, Page } from "playwright";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright") as typeof import("playwright");
-const BASE = "http://localhost:3123";
+const BASE = "http://127.0.0.1:3123";
 
 const configured = { mail: true, anthropic: true, naver: false };
 const settings = (c = configured) => ({

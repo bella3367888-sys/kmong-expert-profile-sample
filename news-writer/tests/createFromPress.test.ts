@@ -96,3 +96,34 @@ describe("createFromUpload", () => {
     expect(err.message).toContain("보도자료 파일을 올리거나");
   });
 });
+
+describe("읽지 못한 파일은 건너뛰고 계속", () => {
+  const HWP_ERR = "읽을 수 없는 한글 파일입니다. 한글에서 PDF로 저장해 올려 주세요.";
+  beforeEach(() => {
+    store.resetForTests();
+    [fetchMail, extractText, writePressDraft, verifyDraft].forEach((f) => f.mockReset());
+    writePressDraft.mockResolvedValue(draft);
+    verifyDraft.mockImplementation(async (d: Draft) => d);
+    extractText.mockImplementation(async (name: string) => (name.endsWith(".hwp") ? { error: HWP_ERR } : { text: "PDF 본문", truncated: false }));
+  });
+
+  it("올리기: 깨진 한글 + 정상 PDF → PDF로 기사, 확인 항목에 사유", async () => {
+    const a = await createFromUpload([{ fileName: "x.hwp", data: Buffer.from("x") }, { fileName: "y.pdf", data: Buffer.from("y") }], "", "normal", null);
+    expect(a.sources.map((s) => s.label)).toEqual(["y.pdf"]);
+    expect(a.draft?.checkItems).toContain(`x.hwp: ${HWP_ERR}`);
+  });
+
+  it("메일: 첨부를 못 읽어도 메일 본문이 있으면 본문으로 기사", async () => {
+    fetchMail.mockResolvedValue({ bodyText: "보도자료 본문 내용", files: [{ fileName: "x.hwp", mime: "", data: Buffer.from("x") }] });
+    const a = await createFromMail(5, "x.hwp", "normal");
+    expect(a.sources.map((s) => s.label)).toEqual(["메일 본문"]);
+    expect(a.draft?.checkItems).toContain(`x.hwp: ${HWP_ERR}`);
+    expect(store.processedMap()["5:x.hwp"]).toBe(a.id);
+  });
+
+  it("쓸 수 있는 자료가 하나도 없으면 사유와 함께 ExtractError", async () => {
+    const err = await createFromUpload([{ fileName: "x.hwp", data: Buffer.from("x") }], "", "normal", null).catch((e) => e);
+    expect(err).toBeInstanceOf(ExtractError);
+    expect(err.message).toContain(HWP_ERR);
+  });
+});

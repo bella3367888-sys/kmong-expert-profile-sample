@@ -34,7 +34,8 @@ export async function claudeJson<T>(opts: ClaudeJsonOptions<T>, client?: Anthrop
   const c = client ?? new Anthropic({ apiKey });
   let res;
   try {
-    res = await c.beta.messages.parse({
+    // 긴 응답은 SDK가 비스트리밍 요청을 막으므로 스트리밍으로 받고 최종 메시지만 쓴다.
+    const stream = c.beta.messages.stream({
       model: MODEL,
       max_tokens: 32000,
       betas: ["server-side-fallback-2026-07-01"],
@@ -43,6 +44,7 @@ export async function claudeJson<T>(opts: ClaudeJsonOptions<T>, client?: Anthrop
       messages: [{ role: "user", content: opts.user }],
       output_config: { effort: opts.effort, format: betaZodOutputFormat(opts.schema) },
     });
+    res = await stream.finalMessage();
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) throw new ClaudeError("key", e);
     if (e instanceof Anthropic.APIConnectionError) throw new ClaudeError("network", e);

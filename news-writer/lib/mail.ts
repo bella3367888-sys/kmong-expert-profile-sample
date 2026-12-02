@@ -55,8 +55,7 @@ function collectAttachments(node: MessageStructureObject | undefined, out: Heade
   node.childNodes?.forEach((c) => collectAttachments(c, out));
 }
 
-export function naverImapClient(): ImapClient {
-  const s = getSettings();
+export function createFlow(s: { mailAddress: string; mailPassword: string }): ImapFlow {
   const flow = new ImapFlow({
     host: "imap.naver.com",
     port: 993,
@@ -64,6 +63,14 @@ export function naverImapClient(): ImapClient {
     auth: { user: s.mailAddress, pass: s.mailPassword },
     logger: false,
   });
+  // 로그인 뒤 소켓 시간 초과 등은 'error' 이벤트로 온다. 리스너가 없으면 서버 프로세스가 죽는다.
+  // 진행 중인 명령은 따로 실패 처리되므로 여기서는 코드만 남긴다.
+  flow.on("error", (e: Error & { code?: string }) => console.error("[news-writer] IMAP 연결 오류:", e.code ?? e.name));
+  return flow;
+}
+
+export function naverImapClient(): ImapClient {
+  const flow = createFlow(getSettings());
   return {
     connect: () => flow.connect(),
     async openReadOnly(box) {

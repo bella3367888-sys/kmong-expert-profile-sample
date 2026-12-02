@@ -8,7 +8,7 @@ export const PORT = 3123;
 
 export async function setup() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nw-e2e-"));
-  proc = spawn(process.execPath, [path.resolve(__dirname, "../../node_modules/next/dist/bin/next"), "start", "-p", String(PORT)], {
+  proc = spawn(process.execPath, [path.resolve(__dirname, "../../node_modules/next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", String(PORT)], {
     detached: true,
     cwd: path.resolve(__dirname, "../.."),
     env: { ...process.env, NW_DB_PATH: path.join(dir, "e.db"), NW_SETTINGS_PATH: path.join(dir, "s.json"), NW_DATA_DIR: dir },
@@ -16,7 +16,7 @@ export async function setup() {
   });
   for (let i = 0; i < 120; i++) {
     try {
-      const r = await fetch(`http://localhost:${PORT}/api/settings`);
+      const r = await fetch(`http://127.0.0.1:${PORT}/api/settings`);
       if (r.ok) return;
     } catch {}
     await new Promise((r) => setTimeout(r, 500));

@@ -17,9 +17,9 @@ function fakeClient(impl: (params: Record<string, unknown>) => unknown) {
   const client = {
     beta: {
       messages: {
-        parse: async (params: Record<string, unknown>) => {
+        stream: (params: Record<string, unknown>) => {
           calls.push(params);
-          return impl(params);
+          return { finalMessage: async () => impl(params) };
         },
       },
     },
@@ -75,5 +75,38 @@ describe("claudeJson", () => {
       throw new Anthropic.APIConnectionError({ message: "down" });
     });
     expect((await claudeJson(base, client).catch((e) => e)).kind).toBe("network");
+  });
+});
+
+describe("claudeJson with a real SDK client", () => {
+  beforeEach(() => saveSettings({ anthropicApiKey: "sk-test-0000" }));
+
+  it("실제 SDK 클라이언트로 요청이 서버까지 나간다 (긴 응답 시간 제한에 막히지 않음)", async () => {
+    const sent: string[] = [];
+    const message = {
+      id: "msg_1", type: "message", role: "assistant", model: "claude-opus-5-5",
+      content: [{ type: "text", text: JSON.stringify({ answer: "ok" }) }],
+      stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 },
+    };
+    const events = [
+      { type: "message_start", message: { ...message, content: [], stop_reason: null } },
+      { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+      { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: JSON.stringify({ answer: "ok" }) } },
+      { type: "content_block_stop", index: 0 },
+      { type: "message_delta", delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 1 } },
+      { type: "message_stop" },
+    ];
+    const fetch = async (url: string | URL | Request, init?: RequestInit) => {
+      sent.push(String(url));
+      const body = JSON.parse(String(init?.body));
+      if (body.stream) {
+        const sse = events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join("");
+        return new Response(sse, { headers: { "content-type": "text/event-stream" } });
+      }
+      return Response.json(message);
+    };
+    const client = new Anthropic({ apiKey: "sk-test-0000", fetch: fetch as typeof globalThis.fetch, maxRetries: 0 });
+    await expect(claudeJson(base, client)).resolves.toEqual({ answer: "ok" });
+    expect(sent).toHaveLength(1);
   });
 });

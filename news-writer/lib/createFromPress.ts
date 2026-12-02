@@ -35,10 +35,10 @@ function savePhotos(articleId: string, files: { fileName: string; data: Buffer }
   });
 }
 
-async function readDoc(fileName: string, data: Buffer): Promise<{ text: string; truncated: boolean }> {
+/** 읽기 실패는 던지지 않고 사유 문자열로 돌려준다. 나머지 자료로 계속 진행하기 위해서다. */
+async function readDoc(fileName: string, data: Buffer): Promise<{ text: string; truncated: boolean } | { skipped: string }> {
   const r = await extractText(fileName, data);
-  if ("error" in r) throw new ExtractError(`${fileName}: ${r.error}`);
-  return r;
+  return "error" in r ? { skipped: `${fileName}: ${r.error}` } : r;
 }
 
 async function build(
@@ -47,9 +47,11 @@ async function build(
   photos: Photo[],
   length: Length,
   agencyId: string | null,
+  skipped: string[] = [],
 ): Promise<Article> {
   const agencyName = agencyId ? listAgencies().find((a) => a.id === agencyId)?.name ?? null : null;
-  const draft = await verifyDraft(await writePressDraft(sources, { length, agencyName }), sources);
+  const verified = await verifyDraft(await writePressDraft(sources, { length, agencyName }), sources);
+  const draft = { ...verified, checkItems: [...skipped, ...verified.checkItems] };
   const article: Article = {
     id,
     kind: "press",
@@ -69,18 +71,20 @@ export async function createFromMail(uid: number, attachment: string, length: Le
   const mail = await fetchMail(uid);
   const today = new Date().toISOString().slice(0, 10);
   const sources: Source[] = [];
+  const skipped: string[] = [];
   if (attachment !== BODY_ONLY) {
     const file = mail.files.find((f) => f.fileName === attachment);
     if (!file) throw new ExtractError(`메일에서 첨부파일 ${attachment}을(를) 찾지 못했습니다.`);
     const doc = await readDoc(file.fileName, file.data);
-    sources.push({ id: 1, label: file.fileName, origin: "mail", mailUid: uid, fileName: file.fileName, date: today, ...doc });
+    if ("skipped" in doc) skipped.push(doc.skipped);
+    else sources.push({ id: 1, label: file.fileName, origin: "mail", mailUid: uid, fileName: file.fileName, date: today, ...doc });
   }
   if (mail.bodyText.trim()) {
     sources.push({ id: sources.length + 1, label: "메일 본문", origin: "mail", mailUid: uid, date: today, text: mail.bodyText.trim().slice(0, 20000), truncated: mail.bodyText.length > 20000 });
   }
-  if (!sources.length) throw new ExtractError("메일에 기사로 쓸 내용이 없습니다.");
+  if (!sources.length) throw new ExtractError(skipped[0] ?? "메일에 기사로 쓸 내용이 없습니다.");
   const id = randomUUID();
-  const article = await build(id, sources, savePhotos(id, mail.files), length, agencyId);
+  const article = await build(id, sources, savePhotos(id, mail.files), length, agencyId, skipped);
   markMailProcessed(uid, attachment, id);
   return article;
 }
@@ -92,15 +96,17 @@ export async function createFromUpload(
   agencyId: string | null,
 ): Promise<Article> {
   const sources: Source[] = [];
+  const skipped: string[] = [];
   for (const f of files.filter((f) => attachmentKind(f.fileName) !== "photo")) {
     const doc = await readDoc(f.fileName, f.data);
-    sources.push({ id: sources.length + 1, label: f.fileName, origin: "upload", fileName: f.fileName, date: null, ...doc });
+    if ("skipped" in doc) skipped.push(doc.skipped);
+    else sources.push({ id: sources.length + 1, label: f.fileName, origin: "upload", fileName: f.fileName, date: null, ...doc });
   }
   if (pasted.trim()) {
     const text = pasted.trim();
     sources.push({ id: sources.length + 1, label: "붙여넣은 글", origin: "paste", date: null, text: text.slice(0, 20000), truncated: text.length > 20000 });
   }
-  if (!sources.length) throw new ExtractError("보도자료 파일을 올리거나 내용을 붙여넣어 주세요.");
+  if (!sources.length) throw new ExtractError(skipped.length ? skipped.join(" / ") : "보도자료 파일을 올리거나 내용을 붙여넣어 주세요.");
   const id = randomUUID();
-  return build(id, sources, savePhotos(id, files), length, agencyId);
+  return build(id, sources, savePhotos(id, files), length, agencyId, skipped);
 }

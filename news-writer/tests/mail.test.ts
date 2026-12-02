@@ -102,3 +102,12 @@ describe("fetchMail", () => {
     expect(log).toContain("open:INBOX");
   });
 });
+
+describe("createFlow", () => {
+  it("연결 중 오류가 나도 서버가 죽지 않도록 error 리스너를 단다", async () => {
+    const { createFlow } = await import("@/lib/mail");
+    const flow = createFlow({ mailAddress: "me@naver.com", mailPassword: "pw" });
+    expect(flow.listenerCount("error")).toBeGreaterThan(0);
+    expect(() => flow.emit("error", new Error("ETIMEOUT"))).not.toThrow();
+  });
+});
