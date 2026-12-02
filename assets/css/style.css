@@ -403,10 +403,10 @@ ul,ol{margin:0;padding:0;list-style:none;}
   animation:floaty 8s ease-in-out .8s infinite reverse;
 }
 
-/* 좁은 화면에서는 프로필 카드 위를 가리지 않도록 실적 배지를 숨깁니다 */
+/* 좁은 화면에서는 프로필 카드 내용을 가리지 않도록 플로팅 배지를 숨깁니다 */
 @media (max-width:899px){
-  .float-card--lecture{display:none;}
-  .float-card--rating{right:2px;bottom:-16px;}
+  .float-card--lecture,
+  .float-card--rating{display:none;}
 }
 .float-card--lecture .ico{width:22px;height:22px;stroke:none;}
 
