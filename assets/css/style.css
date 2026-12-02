@@ -402,6 +402,12 @@ ul,ol{margin:0;padding:0;list-style:none;}
   display:flex;align-items:center;gap:9px;
   animation:floaty 8s ease-in-out .8s infinite reverse;
 }
+
+/* 좁은 화면에서는 프로필 카드 위를 가리지 않도록 실적 배지를 숨깁니다 */
+@media (max-width:899px){
+  .float-card--lecture{display:none;}
+  .float-card--rating{right:2px;bottom:-16px;}
+}
 .float-card--lecture .ico{width:22px;height:22px;stroke:none;}
 
 @keyframes floaty{
@@ -655,8 +661,8 @@ ul,ol{margin:0;padding:0;list-style:none;}
 .cta-panel__glow{
   position:absolute;inset:0;
   background:
-    radial-gradient(closest-side at 82% 6%, rgba(31,94,255,.45), transparent 70%),
-    radial-gradient(closest-side at 8% 96%, rgba(245,179,1,.16), transparent 70%);
+    radial-gradient(closest-side at 82% 6%, rgba(31,94,255,.38), transparent 72%),
+    radial-gradient(closest-side at 6% 104%, rgba(245,179,1,.09), transparent 62%);
   pointer-events:none;
 }
 .cta-panel__glow::after{
