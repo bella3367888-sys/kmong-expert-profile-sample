@@ -2,18 +2,11 @@ import { z } from "zod";
 import { claudeJson } from "./claude";
 import { VERIFY_SYSTEM } from "./prompts";
 import { maskPII } from "./privacy";
+import { numbersIn } from "./numbers";
+
+export { numbersIn };
 import type { Draft, Sentence, Source } from "./types";
 
-export function numbersIn(text: string): string[] {
-  const out: string[] = [];
-  for (const m of text.matchAll(/\d[\d,]*(?:\.\d+)?/g)) {
-    let n = m[0].replace(/,/g, "");
-    if (n.includes(".")) n = n.replace(/\.?0+$/, "");
-    n = n.replace(/^0+(?=\d)/, "");
-    out.push(n);
-  }
-  return out;
-}
 
 function sourceNumbers(ids: number[], sources: Source[]): Set<string> {
   const set = new Set<string>();
