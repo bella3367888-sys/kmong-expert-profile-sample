@@ -1,0 +1,54 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import type { z } from "zod";
+import { getSettings } from "./settings";
+
+export const MODEL = "claude-opus-5-5";
+
+export type ClaudeErrorKind = "key" | "refusal" | "parse" | "network";
+
+const MESSAGES: Record<ClaudeErrorKind, string> = {
+  key: "설정에서 Claude API 키를 확인하세요.",
+  refusal: "AI가 이 요청 처리를 거절했습니다. 자료 내용을 확인하거나 다시 시도해 주세요.",
+  parse: "AI 응답을 읽지 못했습니다. 다시 시도해 주세요.",
+  network: "Claude 서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.",
+};
+
+export class ClaudeError extends Error {
+  constructor(public kind: ClaudeErrorKind, cause?: unknown) {
+    super(MESSAGES[kind], { cause });
+    this.name = "ClaudeError";
+  }
+}
+
+export interface ClaudeJsonOptions<T> {
+  system: string;
+  user: string;
+  schema: z.ZodType<T>;
+  effort: "medium" | "high";
+}
+
+export async function claudeJson<T>(opts: ClaudeJsonOptions<T>, client?: Anthropic): Promise<T> {
+  const apiKey = getSettings().anthropicApiKey;
+  if (!apiKey) throw new ClaudeError("key");
+  const c = client ?? new Anthropic({ apiKey });
+  let res;
+  try {
+    res = await c.beta.messages.parse({
+      model: MODEL,
+      max_tokens: 32000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      system: opts.system,
+      messages: [{ role: "user", content: opts.user }],
+      output_config: { effort: opts.effort, format: betaZodOutputFormat(opts.schema) },
+    });
+  } catch (e) {
+    if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) throw new ClaudeError("key", e);
+    if (e instanceof Anthropic.APIConnectionError) throw new ClaudeError("network", e);
+    throw e;
+  }
+  if (res.stop_reason === "refusal") throw new ClaudeError("refusal");
+  if (res.parsed_output == null) throw new ClaudeError("parse");
+  return res.parsed_output as T;
+}
