@@ -1,0 +1,106 @@
+import fs from "node:fs";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { extractText } from "./docText";
+import { fetchMail } from "./mail";
+import { dataDir } from "./paths";
+import { attachmentKind } from "./pressFilter";
+import { writePressDraft } from "./pressDraft";
+import { listAgencies, markMailProcessed, saveArticle } from "./store";
+import { verifyDraft } from "./verify";
+import type { Article, Length, Photo, Source } from "./types";
+
+export const BODY_ONLY = "(본문)";
+
+export class ExtractError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ExtractError";
+  }
+}
+
+const MIME: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif" };
+
+function savePhotos(articleId: string, files: { fileName: string; data: Buffer }[]): Photo[] {
+  const photos = files.filter((f) => attachmentKind(f.fileName) === "photo");
+  if (!photos.length) return [];
+  const rel = path.join("photos", articleId);
+  fs.mkdirSync(path.join(dataDir(), rel), { recursive: true });
+  return photos.map((f, i) => {
+    const ext = f.fileName.toLowerCase().split(".").pop() ?? "jpg";
+    const id = `p${i + 1}`;
+    const file = path.join(rel, `${id}.${ext}`);
+    fs.writeFileSync(path.join(dataDir(), file), f.data);
+    return { id, fileName: f.fileName, mime: MIME[ext] ?? "application/octet-stream", path: file };
+  });
+}
+
+async function readDoc(fileName: string, data: Buffer): Promise<{ text: string; truncated: boolean }> {
+  const r = await extractText(fileName, data);
+  if ("error" in r) throw new ExtractError(`${fileName}: ${r.error}`);
+  return r;
+}
+
+async function build(
+  id: string,
+  sources: Source[],
+  photos: Photo[],
+  length: Length,
+  agencyId: string | null,
+): Promise<Article> {
+  const agencyName = agencyId ? listAgencies().find((a) => a.id === agencyId)?.name ?? null : null;
+  const draft = await verifyDraft(await writePressDraft(sources, { length, agencyName }), sources);
+  const article: Article = {
+    id,
+    kind: "press",
+    agencyId,
+    title: draft.headline || sources[0].label,
+    createdAt: new Date().toISOString(),
+    length,
+    sources,
+    photos,
+    draft,
+  };
+  saveArticle(article);
+  return article;
+}
+
+export async function createFromMail(uid: number, attachment: string, length: Length, agencyId: string | null = null): Promise<Article> {
+  const mail = await fetchMail(uid);
+  const today = new Date().toISOString().slice(0, 10);
+  const sources: Source[] = [];
+  if (attachment !== BODY_ONLY) {
+    const file = mail.files.find((f) => f.fileName === attachment);
+    if (!file) throw new ExtractError(`메일에서 첨부파일 ${attachment}을(를) 찾지 못했습니다.`);
+    const doc = await readDoc(file.fileName, file.data);
+    sources.push({ id: 1, label: file.fileName, origin: "mail", mailUid: uid, fileName: file.fileName, date: today, ...doc });
+  }
+  if (mail.bodyText.trim()) {
+    sources.push({ id: sources.length + 1, label: "메일 본문", origin: "mail", mailUid: uid, date: today, text: mail.bodyText.trim().slice(0, 20000), truncated: mail.bodyText.length > 20000 });
+  }
+  if (!sources.length) throw new ExtractError("메일에 기사로 쓸 내용이 없습니다.");
+  const id = randomUUID();
+  const article = await build(id, sources, savePhotos(id, mail.files), length, agencyId);
+  markMailProcessed(uid, attachment, id);
+  return article;
+}
+
+export async function createFromUpload(
+  files: { fileName: string; data: Buffer }[],
+  pasted: string,
+  length: Length,
+  agencyId: string | null,
+): Promise<Article> {
+  const sources: Source[] = [];
+  for (const f of files.filter((f) => attachmentKind(f.fileName) !== "photo")) {
+    const doc = await readDoc(f.fileName, f.data);
+    sources.push({ id: sources.length + 1, label: f.fileName, origin: "upload", fileName: f.fileName, date: null, ...doc });
+  }
+  if (pasted.trim()) {
+    const text = pasted.trim();
+    sources.push({ id: sources.length + 1, label: "붙여넣은 글", origin: "paste", date: null, text: text.slice(0, 20000), truncated: text.length > 20000 });
+  }
+  if (!sources.length) throw new ExtractError("보도자료 파일을 올리거나 내용을 붙여넣어 주세요.");
+  const id = randomUUID();
+  return build(id, sources, savePhotos(id, files), length, agencyId);
+}

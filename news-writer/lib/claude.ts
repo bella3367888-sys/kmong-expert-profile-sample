@@ -52,3 +52,16 @@ export async function claudeJson<T>(opts: ClaudeJsonOptions<T>, client?: Anthrop
   if (res.parsed_output == null) throw new ClaudeError("parse");
   return res.parsed_output as T;
 }
+
+/** 키가 유효한지 모델 정보만 조회해 확인한다(토큰 비용 없음). */
+export async function testClaudeKey(): Promise<void> {
+  const apiKey = getSettings().anthropicApiKey;
+  if (!apiKey) throw new ClaudeError("key");
+  try {
+    await new Anthropic({ apiKey }).models.retrieve(MODEL);
+  } catch (e) {
+    if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) throw new ClaudeError("key", e);
+    if (e instanceof Anthropic.APIConnectionError) throw new ClaudeError("network", e);
+    throw e;
+  }
+}

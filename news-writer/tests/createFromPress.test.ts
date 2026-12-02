@@ -1,0 +1,98 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import os from "node:os";
+import path from "node:path";
+import fs from "node:fs";
+import type { Draft } from "@/lib/types";
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nw-"));
+process.env.NW_DB_PATH = path.join(dir, "t.db");
+process.env.NW_DATA_DIR = dir;
+
+const fetchMail = vi.fn();
+const extractText = vi.fn();
+const writePressDraft = vi.fn();
+const verifyDraft = vi.fn();
+vi.mock("@/lib/mail", () => ({ fetchMail: (...a: unknown[]) => fetchMail(...a) }));
+vi.mock("@/lib/docText", () => ({ extractText: (...a: unknown[]) => extractText(...a) }));
+vi.mock("@/lib/pressDraft", () => ({ writePressDraft: (...a: unknown[]) => writePressDraft(...a) }));
+vi.mock("@/lib/verify", () => ({ verifyDraft: (...a: unknown[]) => verifyDraft(...a) }));
+
+const store = await import("@/lib/store");
+const { createFromMail, createFromUpload, ExtractError } = await import("@/lib/createFromPress");
+
+const draft: Draft = { headline: "수협 위판 1234억", subhead: "", lead: { text: "리드.", sourceIds: [1] }, body: [], checkItems: [] };
+
+describe("createFromMail", () => {
+  beforeEach(() => {
+    store.resetForTests();
+    [fetchMail, extractText, writePressDraft, verifyDraft].forEach((f) => f.mockReset());
+    writePressDraft.mockResolvedValue(draft);
+    verifyDraft.mockImplementation(async (d: Draft) => ({ ...d, lead: { ...d.lead, status: "ok" } }));
+  });
+
+  it("첨부와 메일 본문으로 기사를 만들고 사진을 저장하고 처리 기록을 남긴다", async () => {
+    fetchMail.mockResolvedValue({
+      bodyText: "보도자료 송부합니다",
+      files: [
+        { fileName: "위판.hwp", mime: "application/x-hwp", data: Buffer.from("H") },
+        { fileName: "사진1.jpg", mime: "image/jpeg", data: Buffer.from("JPEGDATA") },
+      ],
+    });
+    extractText.mockResolvedValue({ text: "위판액 1,234억원", truncated: false });
+    const a = await createFromMail(42, "위판.hwp", "normal");
+    expect(a.sources.map((s) => s.label)).toEqual(["위판.hwp", "메일 본문"]);
+    expect(a.sources[0]).toMatchObject({ id: 1, origin: "mail", mailUid: 42, text: "위판액 1,234억원" });
+    expect(a.photos).toHaveLength(1);
+    expect(fs.readFileSync(path.join(dir, a.photos[0].path)).toString()).toBe("JPEGDATA");
+    expect(a.title).toBe("수협 위판 1234억");
+    expect(a.draft?.lead.status).toBe("ok");
+    expect(store.getArticle(a.id)).toEqual(a);
+    expect(store.processedMap()["42:위판.hwp"]).toBe(a.id);
+  });
+
+  it("본문만 있는 메일은 (본문)으로 처리한다", async () => {
+    fetchMail.mockResolvedValue({ bodyText: "목포시는 2일 발표했다", files: [] });
+    const a = await createFromMail(7, "(본문)", "short");
+    expect(a.sources).toHaveLength(1);
+    expect(a.sources[0].label).toBe("메일 본문");
+    expect(store.processedMap()["7:(본문)"]).toBe(a.id);
+  });
+
+  it("첨부를 읽지 못하면 ExtractError, 기사는 저장하지 않는다", async () => {
+    fetchMail.mockResolvedValue({ bodyText: "", files: [{ fileName: "x.hwp", mime: "", data: Buffer.from("x") }] });
+    extractText.mockResolvedValue({ error: "읽을 수 없는 한글 파일입니다. 한글에서 PDF로 저장해 올려 주세요." });
+    const err = await createFromMail(9, "x.hwp", "normal").catch((e) => e);
+    expect(err).toBeInstanceOf(ExtractError);
+    expect(err.message).toContain("PDF로 저장");
+    expect(store.listArticles()).toHaveLength(0);
+    expect(store.processedMap()["9:x.hwp"]).toBeUndefined();
+  });
+});
+
+describe("createFromUpload", () => {
+  beforeEach(() => {
+    store.resetForTests();
+    [extractText, writePressDraft, verifyDraft].forEach((f) => f.mockReset());
+    writePressDraft.mockResolvedValue(draft);
+    verifyDraft.mockImplementation(async (d: Draft) => d);
+  });
+
+  it("문서·붙여넣기는 자료로, 사진은 사진으로", async () => {
+    extractText.mockResolvedValue({ text: "본문", truncated: false });
+    const a = await createFromUpload(
+      [{ fileName: "a.pdf", data: Buffer.from("P") }, { fileName: "b.png", data: Buffer.from("PNG") }],
+      "붙여넣은 글",
+      "long",
+      "default-1",
+    );
+    expect(a.sources.map((s) => [s.label, s.origin])).toEqual([["a.pdf", "upload"], ["붙여넣은 글", "paste"]]);
+    expect(a.photos.map((p) => p.fileName)).toEqual(["b.png"]);
+    expect(a.agencyId).toBe("default-1");
+  });
+
+  it("자료가 하나도 없으면 ExtractError", async () => {
+    const err = await createFromUpload([], "  ", "normal", null).catch((e) => e);
+    expect(err).toBeInstanceOf(ExtractError);
+    expect(err.message).toContain("보도자료 파일을 올리거나");
+  });
+});
