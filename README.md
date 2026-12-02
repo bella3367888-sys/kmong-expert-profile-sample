@@ -9,7 +9,20 @@
 ## 미리보기
 
 - 라이브: https://bella3367888-sys.github.io/kmong-expert-profile-sample/
-- GitHub Pages(`main` 브랜치 루트)로 배포됩니다.
+- GitHub Pages로 배포됩니다.
+
+### 데스크톱 (1440px)
+
+![데스크톱 히어로 섹션](assets/img/desktop-hero.jpg)
+
+![제공 서비스 섹션](assets/img/desktop-services.jpg)
+
+### 모바일 (390px)
+
+<p align="center">
+  <img src="assets/img/mobile-hero.jpg" alt="모바일 히어로" width="300">
+  <img src="assets/img/mobile-contact.jpg" alt="모바일 문의 섹션" width="300">
+</p>
 
 ## 구성
 
@@ -43,11 +56,19 @@
 ├── assets
 │   ├── css
 │   │   └── style.css
-│   └── js
-│       └── main.js
+│   ├── js
+│   │   └── main.js
+│   └── img            # README용 미리보기 이미지
 ├── .nojekyll
 └── README.md
 ```
+
+## 배포 방식
+
+GitHub Pages가 **`gh-pages` 브랜치 루트**에서 배포됩니다(`main`과 내용 동일).
+`main`에서 바로 배포되도록 바꾸려면 저장소 **Settings → Pages → Source**를
+`Deploy from a branch` → `main` / `/ (root)` 로 바꾸면 됩니다.
+이후에는 `main`에 푸시할 때마다 자동으로 다시 배포됩니다.
 
 ## 로컬에서 보기
 
