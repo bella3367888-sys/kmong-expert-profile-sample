@@ -6,6 +6,8 @@ import DraftEditor from "@/components/DraftEditor";
 import PhotoStrip from "@/components/PhotoStrip";
 import SourcePanel from "@/components/SourcePanel";
 import { api, jsonInit, KIND_LABEL, LENGTH_LABEL } from "@/lib/client";
+import { formatArticleText } from "@/lib/formatText";
+import type { PublicSettings } from "@/lib/settings";
 import type { Article, Draft } from "@/lib/types";
 
 export default function ArticlePage() {
@@ -17,12 +19,20 @@ export default function ArticlePage() {
   const [busy, setBusy] = useState("");
   const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
+  const [byline, setByline] = useState("");
 
   useEffect(() => {
     api<Article>(`/api/articles/${id}`)
       .then((a) => { setArticle(a); setDraft(a.draft); })
       .catch((e) => setError((e as Error).message));
+    api<PublicSettings>("/api/settings").then((p) => setByline(p.byline)).catch(() => {});
   }, [id]);
+
+  async function copy(withMarks: boolean) {
+    if (!article || !draft) return;
+    await navigator.clipboard.writeText(formatArticleText({ ...article, draft }, { withMarks, byline }));
+    setMsg(withMarks ? "검토용으로 복사했습니다." : "송고용으로 복사했습니다.");
+  }
 
   async function run(label: string, fn: () => Promise<void>) {
     setBusy(label);
@@ -68,6 +78,9 @@ export default function ArticlePage() {
             <button onClick={() => setEditing((v) => !v)}>{editing ? "편집 끝내기" : "문장 편집"}</button>
             <button onClick={reverify} disabled={Boolean(busy)}>다시 검증</button>
             <button className="primary" onClick={save} disabled={Boolean(busy)}>저장</button>
+            <button onClick={async () => { await save(); window.location.href = `/api/articles/${article.id}/export?format=docx`; }} disabled={Boolean(busy)}>워드 저장</button>
+            <button onClick={() => copy(false)}>복사(송고용)</button>
+            <button onClick={() => copy(true)}>복사(검토용)</button>
             {busy && <span className="small muted">{busy}</span>}
             {msg && <span className="small muted">{msg}</span>}
           </div>

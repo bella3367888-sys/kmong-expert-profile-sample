@@ -1,0 +1,27 @@
+import { handle, NotFoundError } from "@/lib/errors";
+import { draftToDocx } from "@/lib/exportDocx";
+import { draftToText, exportFileName } from "@/lib/exportText";
+import { getArticle } from "@/lib/store";
+
+export const runtime = "nodejs";
+
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  return handle(async () => {
+    const a = getArticle((await params).id);
+    if (!a?.draft) throw new NotFoundError();
+    const q = new URL(req.url).searchParams;
+    const format = q.get("format") === "txt" ? "txt" : "docx";
+    const name = encodeURIComponent(exportFileName(a, format));
+    if (format === "txt") {
+      return new Response(draftToText(a, { withMarks: q.get("marks") === "1" }), {
+        headers: { "content-type": "text/plain; charset=utf-8", "content-disposition": `attachment; filename*=UTF-8''${name}` },
+      });
+    }
+    return new Response(new Uint8Array(await draftToDocx(a)), {
+      headers: {
+        "content-type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "content-disposition": `attachment; filename*=UTF-8''${name}`,
+      },
+    });
+  });
+}
