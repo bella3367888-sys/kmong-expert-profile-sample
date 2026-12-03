@@ -62,7 +62,7 @@ describe("verifyDraft", () => {
     expect(out.body[0].status).toBe("ok");
     expect(out.body[1]).toMatchObject({ status: "unsupported", note: "출처에 없는 수치: 30" });
     expect(out.body[2]).toMatchObject({ status: "partial", note: "검증 결과 없음" });
-    expect(claudeJson.mock.calls[0][0].effort).toBe("high");
+    expect(claudeJson.mock.calls[0][0].tier).toBe("verify");
   });
 
   it("제목 수치가 출처에 없으면 확인 항목에 추가", async () => {

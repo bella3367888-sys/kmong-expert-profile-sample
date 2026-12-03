@@ -35,3 +35,14 @@ export async function makeUser(email: string, opts: { plan?: "free" | "paid"; st
   const updated = users.updateUser(u.id, { status: opts.status ?? "active", ...(opts.plan ? { plan: opts.plan } : {}) })!;
   return { user: updated, cookie: `nw_session=${auth.createSession(u.id)}` };
 }
+
+/** 비밀번호 해시 없이 사용자 행만 빠르게 넣는다 (id 지정). */
+export async function seedUser(id: string, plan: "free" | "paid" = "paid", role: "admin" | "member" = "member") {
+  const { getDb } = await import("@/lib/db");
+  getDb()
+    .prepare(
+      `INSERT OR REPLACE INTO users (id, email, pw_hash, name, outlet, regions_json, phone, role, status, plan, inbox_token, created_at)
+       VALUES (?, ?, 'x', ?, '테스트일보', '["목포"]', '', ?, 'active', ?, ?, ?)`,
+    )
+    .run(id, `${id}@x.kr`, id, role, plan, `tok${id}`.padEnd(10, "0").slice(0, 10), new Date().toISOString());
+}

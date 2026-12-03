@@ -2,7 +2,6 @@ import { z } from "zod";
 import { claudeJson } from "./claude";
 import { maskPII } from "./privacy";
 import { LENGTH_LABEL, PRESS_SYSTEM } from "./prompts";
-import { getSettings } from "./settings";
 import { formatSources } from "./sourceText";
 import type { Draft, Length, Sentence, Source } from "./types";
 
@@ -21,13 +20,15 @@ export interface PressDraftOptions {
   length: Length;
   agencyName: string | null;
   memo?: string;
+  /** basic(무료) 또는 pro(유료) */
+  tier: "basic" | "pro";
+  /** 내 문체 블록 (lib/style.ts의 styleBlock 결과) */
+  style?: string;
 }
 
-function buildUser(sources: Source[], opts: PressDraftOptions, styleExamples: string[]): string {
+function buildUser(sources: Source[], opts: PressDraftOptions): string {
   const parts: string[] = [];
-  if (styleExamples.length) {
-    parts.push(`<문체예시>\n${styleExamples.map((e, i) => `--- 예시 ${i + 1} ---\n${e}`).join("\n")}\n</문체예시>`);
-  }
+  if (opts.style?.trim()) parts.push(opts.style.trim());
   parts.push(`요청 분량: ${LENGTH_LABEL[opts.length]}`);
   if (opts.agencyName) parts.push(`출입처: ${opts.agencyName}`);
   if (opts.memo?.trim()) parts.push(`기자 메모: ${opts.memo.trim()}`);
@@ -38,9 +39,9 @@ function buildUser(sources: Source[], opts: PressDraftOptions, styleExamples: st
 export async function writePressDraft(sources: Source[], opts: PressDraftOptions): Promise<Draft> {
   const raw = await claudeJson({
     system: PRESS_SYSTEM,
-    user: buildUser(sources, opts, getSettings().styleExamples),
+    user: buildUser(sources, opts),
     schema: DraftSchema,
-    effort: "high",
+    tier: opts.tier,
   });
   const valid = new Set(sources.map((s) => s.id));
   const clean = (s: Sentence): Sentence => ({

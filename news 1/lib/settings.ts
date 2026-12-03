@@ -51,7 +51,7 @@ export function publicSettings(): PublicSettings {
     ...pub,
     configured: {
       mail: Boolean(s.mailAddress && s.mailPassword),
-      anthropic: Boolean(s.anthropicApiKey),
+      anthropic: Boolean(process.env.ANTHROPIC_API_KEY || s.anthropicApiKey),
       naver: Boolean(s.naverClientId && s.naverClientSecret),
     },
   };

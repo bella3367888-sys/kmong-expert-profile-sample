@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import fs from "node:fs";
 import type { Draft } from "@/lib/types";
+import { seedUser } from "./helpers";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nw-"));
 process.env.NW_DB_PATH = path.join(dir, "t.db");
@@ -23,8 +24,9 @@ const { createFromMail, createFromUpload, ExtractError } = await import("@/lib/c
 const draft: Draft = { headline: "수협 위판 1234억", subhead: "", lead: { text: "리드.", sourceIds: [1] }, body: [], checkItems: [] };
 
 describe("createFromMail", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     store.resetForTests();
+    await seedUser("u1", "paid", "admin");
     [fetchMail, extractText, writePressDraft, verifyDraft].forEach((f) => f.mockReset());
     writePressDraft.mockResolvedValue(draft);
     verifyDraft.mockImplementation(async (d: Draft) => ({ ...d, lead: { ...d.lead, status: "ok" } }));
@@ -70,8 +72,9 @@ describe("createFromMail", () => {
 });
 
 describe("createFromUpload", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     store.resetForTests();
+    await seedUser("u1", "paid", "admin");
     [extractText, writePressDraft, verifyDraft].forEach((f) => f.mockReset());
     writePressDraft.mockResolvedValue(draft);
     verifyDraft.mockImplementation(async (d: Draft) => d);
@@ -99,8 +102,9 @@ describe("createFromUpload", () => {
 
 describe("읽지 못한 파일은 건너뛰고 계속", () => {
   const HWP_ERR = "읽을 수 없는 한글 파일입니다. 한글에서 PDF로 저장해 올려 주세요.";
-  beforeEach(() => {
+  beforeEach(async () => {
     store.resetForTests();
+    await seedUser("u1", "paid", "admin");
     [fetchMail, extractText, writePressDraft, verifyDraft].forEach((f) => f.mockReset());
     writePressDraft.mockResolvedValue(draft);
     verifyDraft.mockImplementation(async (d: Draft) => d);
@@ -125,5 +129,41 @@ describe("읽지 못한 파일은 건너뛰고 계속", () => {
     const err = await createFromUpload("u1", [{ fileName: "x.hwp", data: Buffer.from("x") }], "", "normal", null).catch((e) => e);
     expect(err).toBeInstanceOf(ExtractError);
     expect(err.message).toContain(HWP_ERR);
+  });
+});
+
+describe("요금제에 따른 모델 등급과 한도", () => {
+  beforeEach(async () => {
+    store.resetForTests();
+    [extractText, writePressDraft, verifyDraft].forEach((f) => f.mockReset());
+    writePressDraft.mockResolvedValue(draft);
+    verifyDraft.mockImplementation(async (d: Draft) => d);
+    await seedUser("free1", "free");
+    await seedUser("paid1", "paid");
+  });
+
+  it("무료 사용자는 basic, 유료 사용자는 pro로 쓴다", async () => {
+    await createFromUpload("free1", [], "자료 본문", "normal", null);
+    expect(writePressDraft.mock.calls[0][1].tier).toBe("basic");
+    await createFromUpload("paid1", [], "자료 본문", "normal", null);
+    expect(writePressDraft.mock.calls[1][1].tier).toBe("pro");
+  });
+
+  it("성공한 건만 하루 한도에 들어가고, 실패하면 되돌린다", async () => {
+    const { usageSummary } = await import("@/lib/quota");
+    const users = await import("@/lib/users");
+    writePressDraft.mockRejectedValueOnce(new Error("AI 오류"));
+    await expect(createFromUpload("free1", [], "자료 본문", "normal", null)).rejects.toThrow("AI 오류");
+    expect(usageSummary(users.getUser("free1")!).pressLeft).toBe(5);
+    await createFromUpload("free1", [], "자료 본문", "normal", null);
+    expect(usageSummary(users.getUser("free1")!).pressLeft).toBe(4);
+  });
+
+  it("한도를 다 쓰면 AI를 부르지 않고 402", async () => {
+    const { setConfig } = await import("@/lib/config");
+    setConfig({ free_daily_press: 0 });
+    const err = await createFromUpload("free1", [], "자료 본문", "normal", null).catch((e) => e);
+    expect(err.status).toBe(402);
+    expect(writePressDraft).not.toHaveBeenCalled();
   });
 });

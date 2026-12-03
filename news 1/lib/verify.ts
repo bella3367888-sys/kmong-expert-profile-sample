@@ -41,7 +41,7 @@ export async function verifyDraft(draft: Draft, sources: Source[]): Promise<Draf
       "[판정할 문장]",
       ...pending.map(({ s, i }) => `index ${i} (인용: ${s.sourceIds.map((id) => `자료 ${id}`).join(", ")}): ${s.text}`),
     ].join("\n");
-    const { results } = await claudeJson({ system: VERIFY_SYSTEM, user, schema: ResultSchema, effort: "high" });
+    const { results } = await claudeJson({ system: VERIFY_SYSTEM, user, schema: ResultSchema, tier: "verify" });
     const byIndex = new Map(results.map((r) => [r.index, r]));
     for (const { i } of pending) {
       const r = byIndex.get(i);

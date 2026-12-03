@@ -8,6 +8,10 @@ import { attachmentKind } from "./pressFilter";
 import { writePressDraft } from "./pressDraft";
 import { listAgencies, markMailProcessed, saveArticle } from "./store";
 import { verifyDraft } from "./verify";
+import { UnauthorizedError } from "./httpErrors";
+import { withMeter } from "./meter";
+import { withQuota } from "./quota";
+import { getUser } from "./users";
 import type { Article, Length, Photo, Source } from "./types";
 
 export const BODY_ONLY = "(본문)";
@@ -50,8 +54,13 @@ async function build(
   agencyId: string | null,
   skipped: string[] = [],
 ): Promise<Article> {
+  const user = getUser(userId);
+  if (!user) throw new UnauthorizedError();
   const agencyName = agencyId ? listAgencies().find((a) => a.id === agencyId)?.name ?? null : null;
-  const verified = await verifyDraft(await writePressDraft(sources, { length, agencyName }), sources);
+  const tier = user.plan === "paid" ? "pro" : "basic";
+  const verified = await withQuota(user, "press", () =>
+    withMeter({ userId, kind: "press" }, async () => verifyDraft(await writePressDraft(sources, { length, agencyName, tier }), sources)),
+  );
   const draft = { ...verified, checkItems: [...skipped, ...verified.checkItems] };
   const article: Article = {
     id,

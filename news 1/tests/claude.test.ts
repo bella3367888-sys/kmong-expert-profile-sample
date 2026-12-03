@@ -10,7 +10,7 @@ const { saveSettings } = await import("@/lib/settings");
 const { claudeJson, ClaudeError } = await import("@/lib/claude");
 
 const schema = z.object({ answer: z.string() });
-const base = { system: "s", user: "u", schema, effort: "high" as const };
+const base = { system: "s", user: "u", schema, tier: "pro" as const };
 
 function fakeClient(impl: (params: Record<string, unknown>) => unknown) {
   const calls: Record<string, unknown>[] = [];
@@ -36,6 +36,32 @@ describe("claudeJson", () => {
     expect(calls[0]).toMatchObject({ model: "claude-opus-5-5", fallbacks: "default", output_config: { effort: "high" } });
     expect(calls[0]).not.toHaveProperty("temperature");
     expect(calls[0].betas).toContain("server-side-fallback-2026-07-01");
+  });
+
+  it("basic 등급은 Haiku, 폴백 베타 없이 effort medium", async () => {
+    const { client, calls } = fakeClient(() => ({ stop_reason: "end_turn", parsed_output: { answer: "ok" } }));
+    await claudeJson({ ...base, tier: "basic" }, client);
+    expect(calls[0]).toMatchObject({ model: "claude-haiku-5-5", output_config: { effort: "medium" } });
+    expect(calls[0]).not.toHaveProperty("fallbacks");
+    expect(calls[0]).not.toHaveProperty("betas");
+  });
+
+  it("verify 등급은 Sonnet과 폴백", async () => {
+    const { client, calls } = fakeClient(() => ({ stop_reason: "end_turn", parsed_output: { answer: "ok" } }));
+    await claudeJson({ ...base, tier: "verify" }, client);
+    expect(calls[0]).toMatchObject({ model: "claude-sonnet-5-5", fallbacks: "default", output_config: { effort: "high" } });
+  });
+
+  it("환경변수 ANTHROPIC_API_KEY가 있으면 설정 파일 키가 없어도 호출한다", async () => {
+    fs.writeFileSync(process.env.NW_SETTINGS_PATH!, JSON.stringify({ anthropicApiKey: "" }));
+    process.env.ANTHROPIC_API_KEY = "sk-env-1111";
+    try {
+      const { client, calls } = fakeClient(() => ({ stop_reason: "end_turn", parsed_output: { answer: "ok" } }));
+      await claudeJson(base, client);
+      expect(calls).toHaveLength(1);
+    } finally {
+      delete process.env.ANTHROPIC_API_KEY;
+    }
   });
 
   it("401이면 kind key", async () => {
