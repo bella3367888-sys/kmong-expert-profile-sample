@@ -39,7 +39,7 @@ export default function PlansPage() {
       ) : p.canPay ? (
         <div className="card stack">
           <div>월 <b>{p.price_krw.toLocaleString("ko-KR")}원</b> · 카드로 매달 자동 결제돼요. 언제든 해지할 수 있어요.</div>
-          <div><a className="button primary" href="/api/billing/start">카드 등록하고 유료로 바꾸기</a></div>
+          <div><a className="button primary" href="/plans/subscribe">카드 등록하고 유료로 바꾸기</a></div>
         </div>
       ) : (
         <div className="card stack">
