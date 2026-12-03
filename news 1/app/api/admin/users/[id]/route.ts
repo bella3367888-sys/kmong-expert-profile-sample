@@ -1,3 +1,4 @@
+import { deleteAccount } from "@/lib/account";
 import { requireAdmin } from "@/lib/auth";
 import { BadRequestError, handle, NotFoundError } from "@/lib/errors";
 import { getUser, updateUser, type UserPatch } from "@/lib/users";
@@ -25,5 +26,17 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     }
     const u = updateUser(id, patch)!;
     return { id: u.id, status: u.status, plan: u.plan };
+  });
+}
+
+/** 운영자가 회원을 삭제한다 (그 회원의 자료도 모두 지운다). */
+export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  return handle(async () => {
+    const admin = requireAdmin(req);
+    const { id } = await params;
+    if (id === admin.id) throw new BadRequestError("운영자 자신은 삭제할 수 없어요.");
+    if (!getUser(id)) throw new NotFoundError("회원을 찾을 수 없어요");
+    deleteAccount(id);
+    return { ok: true };
   });
 }

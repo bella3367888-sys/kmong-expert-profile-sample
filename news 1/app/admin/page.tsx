@@ -36,6 +36,17 @@ export default function AdminPage() {
     }
   }
 
+  async function remove(r: Row) {
+    if (!confirm(`${r.name}(${r.email}) 회원과 그 회원의 자료를 모두 지울까요? 되돌릴 수 없어요.`)) return;
+    setError("");
+    try {
+      await api(`/api/admin/users/${r.id}`, { method: "DELETE" });
+      load();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
   const pending = rows.filter((r) => r.status === "pending");
   const others = rows.filter((r) => r.status !== "pending");
   const cap = cfg?.monthly_cost_cap_usd ?? 0;
@@ -89,6 +100,7 @@ export default function AdminPage() {
                   {r.role !== "admin" && (r.status === "active"
                     ? <button onClick={() => update(r.id, { status: "suspended" })}>정지</button>
                     : <button onClick={() => update(r.id, { status: "active" })}>다시 이용</button>)}
+                  {r.role !== "admin" && <button className="danger" onClick={() => remove(r)}>삭제</button>}
                 </td>
               </tr>
             ))}

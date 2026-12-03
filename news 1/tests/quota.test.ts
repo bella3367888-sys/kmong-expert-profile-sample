@@ -109,3 +109,38 @@ describe("비용 계산", () => {
     expect(monthlyCost().total).toBe(0);
   });
 });
+
+describe("건수에 안 들어가는 AI 호출도 예산으로 막는다 (검토 반영)", async () => {
+  const { assertBudget, BUDGET_DAILY } = await import("@/lib/quota");
+  beforeEach(async () => {
+    store.resetForTests();
+    await makeUser("admin@x.kr");
+  });
+
+  it("다시 검증은 하루 한도를 넘으면 402", async () => {
+    const { user } = await makeUser("f@x.kr");
+    for (let i = 0; i < BUDGET_DAILY.free.verify; i++) {
+      assertBudget(user, "verify");
+      await withMeter({ userId: user.id, kind: "verify" }, async () => recordUsage("claude-sonnet-5-5", { input_tokens: 10, output_tokens: 10 }));
+    }
+    expect(() => assertBudget(user, "verify")).toThrow(QuotaError);
+  });
+
+  it("문체 분석도 하루 한도", async () => {
+    const { user } = await makeUser("f@x.kr");
+    for (let i = 0; i < BUDGET_DAILY.free.style_analyze; i++) {
+      await withMeter({ userId: user.id, kind: "style_analyze" }, async () => recordUsage("claude-opus-5-5", { input_tokens: 10, output_tokens: 10 }));
+    }
+    expect(() => assertBudget(user, "style_analyze")).toThrow(QuotaError);
+  });
+
+  it("월 비용 상한에 닿으면 무료 사용자의 검증·문체 분석도 멈춘다", async () => {
+    setConfig({ monthly_cost_cap_usd: 1 });
+    const { user } = await makeUser("f@x.kr");
+    const { user: paid } = await makeUser("p@x.kr", { plan: "paid" });
+    await withMeter({ userId: paid.id, kind: "press" }, async () => recordUsage("claude-opus-5-5", { input_tokens: 100_000, output_tokens: 40_000 }));
+    expect(() => assertBudget(user, "verify")).toThrow("무료 사용량");
+    expect(() => assertBudget(user, "style_analyze")).toThrow("무료 사용량");
+    expect(() => assertBudget(paid, "verify")).not.toThrow();
+  });
+});

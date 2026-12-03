@@ -111,3 +111,18 @@ describe("auth", () => {
     expect(() => auth.requireAdmin(req("/x", { cookie: cookieFrom(res) }))).toThrow(auth.ForbiddenError);
   });
 });
+
+describe("운영자 지정 (검토 반영)", () => {
+  beforeEach(() => store.resetForTests());
+  it("ADMIN_EMAIL이 있으면 그 이메일만 운영자가 되고, 다른 첫 가입자는 승인 대기", async () => {
+    process.env.ADMIN_EMAIL = "boss@x.kr";
+    try {
+      await signup.POST(signupReq("bot@x.kr"));
+      expect(users.findUserByEmail("bot@x.kr")).toMatchObject({ role: "member", status: "pending" });
+      await signup.POST(signupReq("Boss@x.kr"));
+      expect(users.findUserByEmail("boss@x.kr")).toMatchObject({ role: "admin", status: "active" });
+    } finally {
+      delete process.env.ADMIN_EMAIL;
+    }
+  });
+});

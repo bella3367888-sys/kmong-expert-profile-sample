@@ -55,14 +55,21 @@ function exists(key: string): boolean {
 export async function crawlOne(src: AgencySource, f: Fetcher = fetch, opts: CrawlOptions = {}): Promise<{ added: number }> {
   const now = opts.now ?? new Date();
   const minDate = new Date(now.getTime() - (opts.maxAgeDays ?? 7) * 86400_000).toISOString().slice(0, 10);
-  const list = parseList(src, await fetchHtml(f, src.listUrl), src.listUrl)
+  const parsed = parseList(src, await fetchHtml(f, src.listUrl), src.listUrl);
+  if (!parsed.length) throw new Error("게시판에서 글을 하나도 찾지 못했어요 (게시판 구조나 주소가 바뀐 것 같아요)");
+  const list = parsed
     .filter((it) => !it.date || it.date >= minDate)
     .slice(0, opts.maxItems ?? 10);
   let added = 0;
   for (const it of list) {
     const key = `web:${src.code}:${normalizeUrl(it.url)}`;
     if (exists(key)) continue;
-    const detail = parseDetail(src, await fetchHtml(f, it.url), it.url);
+    let detail;
+    try {
+      detail = parseDetail(src, await fetchHtml(f, it.url), it.url);
+    } catch {
+      continue; // 지워졌거나 열리지 않는 글 하나 때문에 나머지를 놓치지 않는다.
+    }
     const files: { name: string; data: Buffer }[] = [];
     for (const file of detail.files.filter((x) => attachmentKind(x.name) !== "other").slice(0, MAX_FILES)) {
       try {

@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { getDb } from "./db";
 
-export type UsageKind = "press" | "style" | "ad" | "critique" | "verify" | "style_analyze";
+export type UsageKind = "press" | "style" | "ad" | "critique" | "critique_search" | "verify" | "style_analyze";
 
 export interface TokenUsage {
   input_tokens: number;

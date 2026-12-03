@@ -66,7 +66,11 @@ export async function createUser(input: SignupInput): Promise<User> {
   const pwHash = await hashPassword(String(input.password));
   const id = randomUUID();
   db.transaction(() => {
-    const first = (db.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number }).n === 0;
+    // 운영자: ADMIN_EMAIL이 정해져 있으면 그 이메일만, 아니면(내 PC에서 쓸 때) 첫 가입자.
+    const adminEmail = (process.env.ADMIN_EMAIL ?? "").trim().toLowerCase();
+    const first = adminEmail
+      ? email === adminEmail
+      : (db.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number }).n === 0;
     let token = newInboxToken();
     while (db.prepare("SELECT 1 FROM users WHERE inbox_token = ?").get(token)) token = newInboxToken();
     db.prepare(

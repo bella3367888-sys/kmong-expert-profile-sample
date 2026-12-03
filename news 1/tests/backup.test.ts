@@ -35,3 +35,15 @@ describe("백업 상태", () => {
     for (const f of ["install.sh", "update.sh", "backup.sh"]) execFileSync("bash", ["-n", path.join(__dirname, "..", "deploy", f)]);
   });
 });
+
+describe("설치 스크립트 (검토 반영)", () => {
+  const sh = fs.readFileSync(path.join(__dirname, "..", "deploy", "install.sh"), "utf8");
+  it("백업 로그는 news 계정이 쓸 수 있는 곳에, 시간은 한국 기준", () => {
+    expect(sh).not.toMatch(/>>\s*\/var\/log\/news-backup\.log/);
+    expect(sh).toContain("CRON_TZ=Asia/Seoul");
+    expect(sh).toContain("timedatectl set-timezone Asia/Seoul");
+  });
+  it("운영자 이메일을 받아 .env에 넣는다", () => {
+    expect(sh).toContain("ADMIN_EMAIL");
+  });
+});

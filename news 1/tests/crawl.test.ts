@@ -110,3 +110,22 @@ describe("수집 실행", () => {
     expect(AGENCY_SOURCES.length).toBeGreaterThanOrEqual(25);
   });
 });
+
+describe("수집 실패를 놓치지 않는다 (검토 반영)", () => {
+  beforeEach(() => store.resetForTests());
+
+  it("목록에서 글을 하나도 못 읽으면(구조 변경) 실패로 기록한다", async () => {
+    const { f } = fakeFetch({ "openmuan/new/report": "<html><body><p>새 디자인</p></body></html>" });
+    const out = await crawlAll(f, { codes: ["muan"], delayMs: 0 });
+    expect(out.muan.ok).toBe(false);
+    expect(out.muan.error).toContain("구조");
+    expect(crawlStatus().find((s) => s.code === "muan")!.failSince).not.toBeNull();
+  });
+
+  it("글 하나가 계속 실패해도 나머지 글은 저장한다", async () => {
+    const list = fx("muan_list.html");
+    const { f } = fakeFetch({ "idx=15208273": new Error("deleted post"), "new/report/report?idx=": fx("muan_view.html"), "openmuan/new/report": list, file_download: "PNG" });
+    const r = await crawlOne(muan, f, { maxItems: 3, now: new Date("2026-12-03T00:00:00Z") });
+    expect(r.added).toBe(2);
+  });
+});

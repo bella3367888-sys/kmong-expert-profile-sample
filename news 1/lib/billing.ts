@@ -9,7 +9,7 @@ const GRACE_MS = 3 * 86400_000;
 
 /** 토스 정기결제 키가 모두 있을 때만 결제를 켠다. */
 export function billingEnabled(): boolean {
-  return Boolean(process.env.TOSS_CLIENT_KEY && process.env.TOSS_SECRET_KEY);
+  return Boolean(process.env.TOSS_CLIENT_KEY && process.env.TOSS_SECRET_KEY && process.env.BILLING_ENC_KEY);
 }
 
 function auth(): string {
@@ -17,8 +17,8 @@ function auth(): string {
 }
 
 function encKey(): Buffer {
-  const secret = process.env.INBOUND_SECRET;
-  if (!secret) throw new Error("INBOUND_SECRET가 필요해요 (빌링키 암호화)");
+  const secret = process.env.BILLING_ENC_KEY;
+  if (!secret) throw new Error("BILLING_ENC_KEY가 필요해요 (빌링키 암호화)");
   return createHash("sha256").update(`billing:${secret}`).digest();
 }
 
@@ -119,7 +119,12 @@ export async function chargeDue(now: Date, f: typeof fetch = fetch): Promise<voi
       continue;
     }
     if (!r.billing_key_enc) continue;
-    const res = await charge(r, decrypt(r.billing_key_enc), f).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) }));
+    let res: { ok: true } | { ok: false; error: string };
+    try {
+      res = await charge(r, decrypt(r.billing_key_enc), f);
+    } catch (e) {
+      res = { ok: false, error: e instanceof Error ? e.message : String(e) };
+    }
     if (res.ok) {
       getDb()
         .prepare("UPDATE billing SET status = 'active', failed_since = NULL, last_error = NULL, next_charge_at = ? WHERE user_id = ?")

@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/auth";
 import { BadRequestError, handle } from "@/lib/errors";
 import { withMeter } from "@/lib/meter";
+import { assertBudget } from "@/lib/quota";
 import { analyzeStyle, getStyle, MIN_SAMPLES, saveStyle, type StyleSummary } from "@/lib/style";
 
 export const runtime = "nodejs";
@@ -29,6 +30,7 @@ export async function POST(req: Request) {
     const body = (await req.json().catch(() => ({}))) as { samples?: unknown };
     const samples = Array.isArray(body.samples) ? body.samples.filter((s): s is string => typeof s === "string" && s.trim() !== "") : [];
     if (samples.length < MIN_SAMPLES) throw new BadRequestError(`내 기사를 ${MIN_SAMPLES}편 이상 넣어 주세요.`);
+    assertBudget(user, "style_analyze");
     const summary = await withMeter({ userId: user.id, kind: "style_analyze" }, () => analyzeStyle(samples));
     return saveStyle(user.id, { samples, summary });
   });

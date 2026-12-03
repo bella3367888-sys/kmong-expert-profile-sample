@@ -30,7 +30,7 @@ describe("정기결제", () => {
     store.resetForTests();
     process.env.TOSS_CLIENT_KEY = "test_ck";
     process.env.TOSS_SECRET_KEY = "test_sk";
-    process.env.INBOUND_SECRET = "inbound-secret";
+    process.env.BILLING_ENC_KEY = "billing-enc-key-for-tests";
     process.env.APP_URL = "https://news.example.kr";
     setConfig({ price_krw: 20000 });
     await makeUser("admin@x.kr");
@@ -100,5 +100,27 @@ describe("정기결제", () => {
     await billing.chargeDue(new Date(Date.now() + 32 * 86400_000), ok.f);
     expect(ok.calls.length).toBe(before);
     expect(users.getUser(u.user.id)!.plan).toBe("free");
+  });
+
+  it("빌링키 암호는 INBOUND_SECRET과 따로이고, 한 명의 키가 깨져도 다른 회원 결제는 계속된다", async () => {
+    const ok = tossFetch();
+    vi.stubGlobal("fetch", ok.f);
+    const other = await makeUser("o@x.kr");
+    for (const who of [u, other]) {
+      const { customerKey } = await (await startRoute.GET(req("/x", { cookie: who.cookie }))).json();
+      await successRoute.POST(req("/x", { method: "POST", cookie: who.cookie, json: { authKey: "a", customerKey } }));
+    }
+    process.env.INBOUND_SECRET = "rotated-secret";
+    getDb().prepare("UPDATE billing SET billing_key_enc = 'broken.data.x' WHERE user_id = ?").run(u.user.id);
+    const before = ok.calls.length;
+    await billing.chargeDue(new Date(Date.now() + 32 * 86400_000), ok.f);
+    expect(ok.calls.length).toBe(before + 1);
+    const st = getDb().prepare("SELECT status FROM billing WHERE user_id = ?").get(u.user.id) as { status: string };
+    expect(st.status).toBe("failed");
+  });
+
+  it("BILLING_ENC_KEY가 없으면 결제를 시작하지 않는다", async () => {
+    delete process.env.BILLING_ENC_KEY;
+    expect((await startRoute.GET(req("/x", { cookie: u.cookie }))).status).toBe(400);
   });
 });

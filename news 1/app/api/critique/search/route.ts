@@ -5,6 +5,7 @@ import { saveSession } from "@/lib/critique/session";
 import { BadRequestError, handle } from "@/lib/errors";
 import { QuotaError } from "@/lib/httpErrors";
 import { withMeter } from "@/lib/meter";
+import { assertBudget } from "@/lib/quota";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -14,6 +15,7 @@ export async function POST(req: Request) {
   return handle(async () => {
     const user = requireUser(req);
     if (user.plan !== "paid") throw new QuotaError("유료 기능이에요. 요금 안내에서 유료로 바꾸면 쓸 수 있어요.");
+    assertBudget(user, "critique_search");
     const b = (await req.json().catch(() => ({}))) as { agency?: string; keywords?: string; days?: number; tips?: string; urls?: string[] };
     const input = {
       agency: String(b.agency ?? "").trim(),
@@ -25,7 +27,7 @@ export async function POST(req: Request) {
     if (!input.agency) throw new BadRequestError("기관 이름을 입력해 주세요.");
     const sources = await gatherMaterials(input);
     if (!sources.length) throw new BadRequestError("찾은 자료가 없어요. 키워드를 바꾸거나 기간을 늘려 보세요.");
-    const issues = await withMeter({ userId: user.id, kind: "critique" }, () => findIssues(sources));
+    const issues = await withMeter({ userId: user.id, kind: "critique_search" }, () => findIssues(sources));
     return { sessionId: saveSession(user.id, { input, sources, issues }), sources, issues };
   });
 }

@@ -9,6 +9,8 @@ export default function AccountPage() {
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [leavePw, setLeavePw] = useState("");
+  const [leaveError, setLeaveError] = useState("");
   if (!me) return <p className="muted">불러오는 중…</p>;
   const u = me.user;
 
@@ -22,6 +24,18 @@ export default function AccountPage() {
       setMsg("비밀번호를 바꿨어요.");
     } catch (err) {
       setError((err as Error).message);
+    }
+  }
+
+  async function leave(e: React.FormEvent) {
+    e.preventDefault();
+    setLeaveError("");
+    if (!confirm("탈퇴하면 내 기사·자료·메일·문체가 모두 지워지고 되돌릴 수 없어요. 탈퇴할까요?")) return;
+    try {
+      await api("/api/account", jsonInit("DELETE", { password: leavePw }));
+      location.href = "/login";
+    } catch (err) {
+      setLeaveError((err as Error).message);
     }
   }
 
@@ -61,6 +75,15 @@ export default function AccountPage() {
         {msg && <div className="muted small">{msg}</div>}
         <div><button className="primary">바꾸기</button></div>
       </form>
+      {u.role !== "admin" && (
+        <form className="card stack" onSubmit={leave}>
+          <h2>회원 탈퇴</h2>
+          <p className="small muted">탈퇴하면 내 기사, 받은 메일 보도자료, 사진, 문체 자료가 모두 지워져요. 유료 정기결제도 함께 끝나요.</p>
+          <label className="field"><span>비밀번호 확인</span><input type="password" autoComplete="current-password" value={leavePw} onChange={(e) => setLeavePw(e.target.value)} required /></label>
+          {leaveError && <div className="error">{leaveError}</div>}
+          <div><button className="danger">탈퇴하기</button></div>
+        </form>
+      )}
     </div>
   );
 }

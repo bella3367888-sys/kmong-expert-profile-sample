@@ -130,3 +130,23 @@ export function usageSummary(user: User): UsageSummary {
     styleTrialsLeft: Math.max(cfg.style_trials - user.styleTrialsUsed, 0),
   };
 }
+
+/** 건수에 넣지 않는 AI 호출(다시 검증·문체 분석·지적기사 검색)의 하루 한도. */
+export const BUDGET_DAILY = {
+  free: { verify: 30, style_analyze: 5, critique_search: 0 },
+  paid: { verify: 200, style_analyze: 20, critique_search: 30 },
+} as const;
+export type BudgetKind = keyof (typeof BUDGET_DAILY)["free"];
+
+/** 하루 한도와 (무료 사용자는) 월 비용 상한을 확인한다. */
+export function assertBudget(user: User, kind: BudgetKind): void {
+  const paid = user.plan === "paid";
+  if (!paid && monthlyCost().total >= getConfig().monthly_cost_cap_usd) {
+    throw new QuotaError("이번 달 무료 사용량이 모두 찼어요. 다음 달에 다시 열리거나 유료로 이용할 수 있어요.");
+  }
+  const limit = BUDGET_DAILY[paid ? "paid" : "free"][kind];
+  const used = (getDb()
+    .prepare("SELECT COUNT(*) AS n FROM usage WHERE user_id = ? AND kind = ? AND created_at >= ?")
+    .get(user.id, kind, kstDayStart()) as { n: number }).n;
+  if (used >= limit) throw new QuotaError(limit === 0 ? "유료 기능이에요." : "오늘 쓸 수 있는 횟수를 모두 썼어요. 내일 다시 시도해 주세요.");
+}
