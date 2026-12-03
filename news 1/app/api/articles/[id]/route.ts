@@ -11,7 +11,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 function must(id: string): Article {
   const a = getArticle("legacy", id);
-  if (!a) throw new NotFoundError();
+  if (!a) throw new NotFoundError("기사를 찾을 수 없습니다");
   return a;
 }
 

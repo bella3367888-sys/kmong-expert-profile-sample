@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   return handle(async () => {
     const a = getArticle("legacy", (await params).id);
-    if (!a?.draft) throw new NotFoundError();
+    if (!a?.draft) throw new NotFoundError("기사를 찾을 수 없습니다");
     const q = new URL(req.url).searchParams;
     const format = q.get("format") === "txt" ? "txt" : "docx";
     const name = encodeURIComponent(exportFileName(a, format));

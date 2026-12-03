@@ -133,3 +133,8 @@ table.list th, table.list td { text-align: left; padding: 8px 6px; border-top: 1
   table.list tr { display: block; border-top: 1px solid var(--line); padding: 6px 0; }
   table.list td { display: block; border: none; padding: 2px 0; }
 }
+
+.auth-card { max-width: 440px; margin: 24px auto; }
+.field-set { border: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.chip-button { border-radius: 999px; padding: 3px 12px; font-size: 0.88rem; }
+.chip-button.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }

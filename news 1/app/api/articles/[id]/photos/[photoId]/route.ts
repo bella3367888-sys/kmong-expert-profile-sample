@@ -10,9 +10,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   return handle(async () => {
     const { id, photoId } = await params;
     const photo = getArticle("legacy", id)?.photos.find((p) => p.id === photoId);
-    if (!photo) throw new NotFoundError();
+    if (!photo) throw new NotFoundError("사진을 찾을 수 없습니다");
     const file = path.resolve(dataDir(), photo.path);
-    if (!file.startsWith(path.resolve(dataDir())) || !fs.existsSync(file)) throw new NotFoundError();
+    if (!file.startsWith(path.resolve(dataDir())) || !fs.existsSync(file)) throw new NotFoundError("사진을 찾을 수 없습니다");
     const download = new URL(req.url).searchParams.get("download") === "1";
     return new Response(fs.readFileSync(file), {
       headers: {
