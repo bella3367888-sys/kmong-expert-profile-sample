@@ -1,4 +1,3 @@
-const LEGACY = "legacy";
 import { ImapFlow } from "imapflow";
 import type { MessageStructureObject } from "imapflow";
 import { simpleParser } from "mailparser";
@@ -125,12 +124,12 @@ async function withClient<T>(client: ImapClient | undefined, fn: (c: ImapClient)
   }
 }
 
-export async function listInbox(days?: number, client?: ImapClient): Promise<InboxItem[]> {
+export async function listInbox(userId: string, days?: number, client?: ImapClient): Promise<InboxItem[]> {
   const n = days ?? getSettings().inboxDays;
   const since = new Date(Date.now() - n * 24 * 60 * 60 * 1000);
   const headers = await withClient(client, async (c) => c.fetchHeaders(await c.searchSince(since)));
   const agencies = listAgencies();
-  const done = processedMap(LEGACY);
+  const done = processedMap(userId);
   return headers
     .map((h) => {
       const attachments: MailAttachment[] = h.attachments.map((a) => ({ ...a, kind: attachmentKind(a.fileName) }));

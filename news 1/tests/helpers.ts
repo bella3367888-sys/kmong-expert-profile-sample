@@ -26,3 +26,12 @@ export function cookieFrom(res: Response): string {
   const set = res.headers.get("set-cookie") ?? "";
   return set.split(";")[0];
 }
+
+/** 활성 사용자를 만들고 세션 쿠키를 돌려준다. 첫 호출은 운영자(admin)가 된다. */
+export async function makeUser(email: string, opts: { plan?: "free" | "paid"; status?: "active" | "pending" | "suspended" } = {}) {
+  const users = await import("@/lib/users");
+  const auth = await import("@/lib/auth");
+  const u = await users.createUser({ email, password: "password123", name: email.split("@")[0], outlet: "테스트일보", regions: ["목포"], phone: "" });
+  const updated = users.updateUser(u.id, { status: opts.status ?? "active", ...(opts.plan ? { plan: opts.plan } : {}) })!;
+  return { user: updated, cookie: `nw_session=${auth.createSession(u.id)}` };
+}

@@ -47,29 +47,29 @@ describe("listInbox", () => {
       h(2, "점심 약속", "2026-12-01T02:00:00Z"),
       h(3, "회의", "2026-12-02T01:00:00Z", ["b.hwp", "p.jpg"]),
     ]);
-    const items = await listInbox(3, client);
+    const items = await listInbox("u1", 3, client);
     expect(items.map((i) => i.uid)).toEqual([3, 1]);
     expect(items[0].attachments.map((a) => a.kind)).toEqual(["doc", "photo"]);
     expect(log).toEqual(["connect", "open:INBOX", "logout"]);
   });
 
   it("이미 처리한 첨부는 processed에 기사 id가 들어 있다", async () => {
-    store.markMailProcessed("legacy", 3, "b.hwp", "art9");
+    store.markMailProcessed("u1", 3, "b.hwp", "art9");
     const { client } = fake([h(3, "회의", "2026-12-02T01:00:00Z", ["b.hwp"])]);
-    const [item] = await listInbox(3, client);
+    const [item] = await listInbox("u1", 3, client);
     expect(item.processed).toEqual({ "b.hwp": "art9" });
   });
 
   it("발신자로 출입처를 분류한다", async () => {
     store.saveAgency({ id: "m", name: "목포시", category: "행정", senders: ["@mokpo.go.kr"], aliases: [] });
     const { client } = fake([h(5, "안내", "2026-12-02T01:00:00Z", [], "a@mokpo.go.kr")]);
-    const [item] = await listInbox(3, client);
+    const [item] = await listInbox("u1", 3, client);
     expect(item.agencyId).toBe("m");
   });
 
   it("로그인 실패는 MailAuthError와 안내 문구", async () => {
     const { client } = fake([], { authFail: true });
-    const err = await listInbox(3, client).catch((e) => e);
+    const err = await listInbox("u1", 3, client).catch((e) => e);
     expect(err).toBeInstanceOf(MailAuthError);
     expect(err.message).toContain("IMAP 사용");
     expect(err.message).toContain("앱 비밀번호");
@@ -78,7 +78,7 @@ describe("listInbox", () => {
   it("메일 계정이 비어 있으면 MailAuthError", async () => {
     fs.writeFileSync(process.env.NW_SETTINGS_PATH!, JSON.stringify({}));
     const { client } = fake([]);
-    expect(await listInbox(3, client).catch((e) => e)).toBeInstanceOf(MailAuthError);
+    expect(await listInbox("u1", 3, client).catch((e) => e)).toBeInstanceOf(MailAuthError);
   });
 });
 

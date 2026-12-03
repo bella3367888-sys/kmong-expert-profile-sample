@@ -21,10 +21,10 @@ export class ExtractError extends Error {
 
 const MIME: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif" };
 
-function savePhotos(articleId: string, files: { fileName: string; data: Buffer }[]): Photo[] {
+function savePhotos(userId: string, articleId: string, files: { fileName: string; data: Buffer }[]): Photo[] {
   const photos = files.filter((f) => attachmentKind(f.fileName) === "photo");
   if (!photos.length) return [];
-  const rel = path.join("photos", articleId);
+  const rel = path.join("photos", userId, articleId);
   fs.mkdirSync(path.join(dataDir(), rel), { recursive: true });
   return photos.map((f, i) => {
     const ext = f.fileName.toLowerCase().split(".").pop() ?? "jpg";
@@ -42,6 +42,7 @@ async function readDoc(fileName: string, data: Buffer): Promise<{ text: string; 
 }
 
 async function build(
+  userId: string,
   id: string,
   sources: Source[],
   photos: Photo[],
@@ -54,7 +55,7 @@ async function build(
   const draft = { ...verified, checkItems: [...skipped, ...verified.checkItems] };
   const article: Article = {
     id,
-    userId: "legacy",
+    userId,
     kind: "press",
     agencyId,
     title: draft.headline || sources[0].label,
@@ -64,11 +65,11 @@ async function build(
     photos,
     draft,
   };
-  saveArticle("legacy", article);
+  saveArticle(userId, article);
   return article;
 }
 
-export async function createFromMail(uid: number, attachment: string, length: Length, agencyId: string | null = null): Promise<Article> {
+export async function createFromMail(userId: string, uid: number, attachment: string, length: Length, agencyId: string | null = null): Promise<Article> {
   const mail = await fetchMail(uid);
   const today = new Date().toISOString().slice(0, 10);
   const sources: Source[] = [];
@@ -85,12 +86,13 @@ export async function createFromMail(uid: number, attachment: string, length: Le
   }
   if (!sources.length) throw new ExtractError(skipped[0] ?? "메일에 기사로 쓸 내용이 없습니다.");
   const id = randomUUID();
-  const article = await build(id, sources, savePhotos(id, mail.files), length, agencyId, skipped);
-  markMailProcessed("legacy", uid, attachment, id);
+  const article = await build(userId, id, sources, savePhotos(userId, id, mail.files), length, agencyId, skipped);
+  markMailProcessed(userId, uid, attachment, id);
   return article;
 }
 
 export async function createFromUpload(
+  userId: string,
   files: { fileName: string; data: Buffer }[],
   pasted: string,
   length: Length,
@@ -109,5 +111,5 @@ export async function createFromUpload(
   }
   if (!sources.length) throw new ExtractError(skipped.length ? skipped.join(" / ") : "보도자료 파일을 올리거나 내용을 붙여넣어 주세요.");
   const id = randomUUID();
-  return build(id, sources, savePhotos(id, files), length, agencyId, skipped);
+  return build(userId, id, sources, savePhotos(userId, id, files), length, agencyId, skipped);
 }
