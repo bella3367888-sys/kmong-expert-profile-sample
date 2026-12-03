@@ -7,6 +7,8 @@ let proc: ChildProcess | undefined;
 export const PORT = 3123;
 
 export async function setup() {
+  const busy = await fetch(`http://127.0.0.1:${PORT}/login`).then(() => true, () => false);
+  if (busy) throw new Error(`포트 ${PORT}에 이미 서버가 떠 있습니다. 남은 next-server를 끄고 다시 실행하세요.`);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nw-e2e-"));
   proc = spawn(process.execPath, [path.resolve(__dirname, "../../node_modules/next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", String(PORT)], {
     detached: true,
