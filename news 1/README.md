@@ -60,6 +60,12 @@
 - 유료 초안(좋은 모델) + 검증: 한 건에 200~500원
 - 실제 비용은 운영자 화면의 회원별 비용과 console.anthropic.com 에서 확인해요.
 
+## 내 PC에서 실행
+
+1. **Node.js 24 또는 22 (LTS)** 를 설치해요. 26 같은 최신(Current) 버전은 필요한 부품이 아직 없어 설치 중 오류가 나요.
+2. `news 1` 폴더에서 명령 창을 열고 `npm install` → `npm run build` → `npm start`
+3. 브라우저에서 http://127.0.0.1:3000 → 처음 가입한 계정이 운영자 → 설정에서 Claude API 키 입력
+
 ## 개발자용
 
 - 테스트: `npm test` (단위·API) / `npm run build && npm run test:e2e` (화면)
