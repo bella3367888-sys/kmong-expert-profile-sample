@@ -64,6 +64,7 @@ async function mockApi(page: Page, opts: { configured?: typeof configured; role?
     if (p === "/api/settings") return ok(settings(opts.configured));
     if (p === "/api/inbox") return ok(inbox);
     if (p === "/api/press") return ok(press);
+    if (p === "/api/plans") return ok({ free_daily_press: 5, style_trials: 3, paid_monthly_press: 300, paid_monthly_ad: 60, paid_monthly_critique: 30, price_text: "월 2만원으로 모든 기능", contact_text: "운영자 010-0000-0000", price_krw: 0, canPay: false });
     if (p === "/api/style") return ok({ samples: ["기사 하나"], summary: { lead: "날짜로 시작", endings: "~했다", sentenceLength: "짧게", phrases: ["이에 따라"], headline: "주어+동사", quotes: "큰따옴표", other: "" } });
     if (p === "/api/admin/users") return ok({ users: [{ id: "u2", email: "kim@x.kr", name: "김기자", outlet: "목포일보", regions: ["목포"], phone: "010-1111-2222", role: "member", status: "pending", plan: "free", createdAt: "2026-12-02T01:00:00Z", monthCostUsd: 0.42, monthCount: 3 }], monthTotalUsd: 12.3 });
     if (p === "/api/admin/config") return ok({ free_daily_press: 5, paid_monthly_press: 300, paid_monthly_ad: 60, paid_monthly_critique: 30, style_trials: 3, monthly_cost_cap_usd: 200, price_krw: 0, price_text: "월 2만원", contact_text: "" });
@@ -200,6 +201,23 @@ describe("화면", () => {
     await page.close();
   });
 
+  it("무료 회원: 홍보기사·지적기사는 예시와 유료 안내, 요금 안내 표", async () => {
+    const page = await browser.newPage();
+    await mockApi(page, { role: "member", plan: "free" });
+    await page.goto(BASE + "/ad/new");
+    await page.getByText("유료 기능이에요.").waitFor();
+    await page.getByText(/바다향 횟집, 목포 평화광장 앞/).waitFor();
+    await page.goto(BASE + "/critique");
+    await page.getByText("유료 기능이에요.").waitFor();
+    await page.getByText("기관 질의서", { exact: true }).waitFor();
+    await page.goto(BASE + "/plans");
+    await page.getByText("월 2만원으로 모든 기능").waitFor();
+    await page.getByText("하루 5건 · 일반 기사체").waitFor();
+    await page.getByText("유료로 바꾸려면 운영자에게 문의해 주세요.").waitFor();
+    await page.getByText("연락처: 운영자 010-0000-0000").waitFor();
+    await page.close();
+  });
+
   it("일반 회원에게는 운영자·설정 메뉴가 없다", async () => {
     const page = await browser.newPage();
     await mockApi(page, { role: "member" });
@@ -213,7 +231,7 @@ describe("화면", () => {
   it("휴대폰 폭(390px)에서 가로 스크롤이 없다", async () => {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await mockApi(page);
-    for (const url of ["/", "/articles/art-1", "/settings", "/upload", "/agencies", "/account", "/login", "/signup", "/style", "/admin", "/admin/config", "/admin/crawl"]) {
+    for (const url of ["/", "/articles/art-1", "/settings", "/upload", "/agencies", "/account", "/login", "/signup", "/style", "/admin", "/admin/config", "/admin/crawl", "/plans", "/ad/new", "/critique"]) {
       await page.goto(BASE + url);
       await page.waitForLoadState("load");
       await page.waitForTimeout(800);
