@@ -152,3 +152,6 @@ ol.steps { margin: 0; padding-left: 20px; }
   .work[data-tab="draft"] .sources { display: none; }
   .work[data-tab="sources"] > :not(.sources) { display: none; }
 }
+.admin-tabs { margin-bottom: 4px; }
+.admin-row { border-top: 1px solid var(--line); padding-top: 8px; }
+.grow { flex: 1; min-width: 200px; }
