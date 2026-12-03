@@ -138,3 +138,17 @@ table.list th, table.list td { text-align: left; padding: 8px 6px; border-top: 1
 .field-set { border: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .chip-button { border-radius: 999px; padding: 3px 12px; font-size: 0.88rem; }
 .chip-button.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.link-button { border: none; background: none; padding: 0; color: var(--muted); }
+.link-button:hover { background: none; color: var(--text); }
+.narrow { max-width: 720px; }
+code.address { background: var(--surface-2); padding: 4px 8px; border-radius: 6px; word-break: break-all; }
+ol.steps { margin: 0; padding-left: 20px; }
+
+.tabs { display: none; }
+@media (max-width: 760px) {
+  .tabs { display: flex; gap: 6px; position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 6px 0; }
+  .tabs button { flex: 1; }
+  .tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .work[data-tab="draft"] .sources { display: none; }
+  .work[data-tab="sources"] > :not(.sources) { display: none; }
+}

@@ -35,13 +35,20 @@ const article = {
   },
 };
 
-async function mockApi(page: Page, opts: { configured?: typeof configured } = {}) {
+const me = (role = "admin") => ({
+  user: { id: "u1", email: "a@x.kr", name: "홍길동", outlet: "전남매일", regions: ["목포"], phone: "", role, status: "active", plan: "paid",
+    inboxToken: "abc123defg", inboxAddress: "abc123defg@in.example.kr", styleTrialsUsed: 0, createdAt: "2026-12-01" },
+});
+
+async function mockApi(page: Page, opts: { configured?: typeof configured; role?: string } = {}) {
+  await page.context().addCookies([{ name: "nw_session", value: "fake", url: BASE }]);
   let created = 0;
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
     const m = route.request().method();
     const p = url.pathname;
     const ok = (body: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    if (p === "/api/auth/me") return ok(me(opts.role));
     if (p === "/api/settings") return ok(settings(opts.configured));
     if (p === "/api/inbox") return ok(inbox);
     if (p === "/api/agencies") return ok([]);
@@ -55,6 +62,41 @@ async function mockApi(page: Page, opts: { configured?: typeof configured } = {}
     return route.fulfill({ status: 404, body: "{}" });
   });
 }
+
+describe("가입과 승인 (실제 서버)", () => {
+  let browser: Browser;
+  beforeAll(async () => { browser = await chromium.launch(); });
+  afterAll(async () => { await browser.close(); });
+
+  it("로그인 없이 열면 로그인 화면으로 간다", async () => {
+    const page = await browser.newPage();
+    await page.goto(BASE + "/articles");
+    await page.waitForURL("**/login");
+    await page.close();
+  });
+
+  it("첫 가입자는 운영자로 바로 들어가고, 둘째 가입자는 승인 대기 화면을 본다", async () => {
+    const page = await browser.newPage();
+    const fill = async (email: string) => {
+      await page.goto(BASE + "/signup");
+      await page.getByLabel("이메일").fill(email);
+      await page.getByLabel("비밀번호 (8자 이상)").fill("password123");
+      await page.getByLabel("이름").fill("홍길동");
+      await page.getByLabel("소속 매체").fill("전남매일");
+      await page.getByRole("button", { name: "목포" }).click();
+      await page.getByRole("button", { name: "가입 신청" }).click();
+    };
+    await fill("first@x.kr");
+    await page.waitForURL(BASE + "/");
+    await page.getByRole("link", { name: "운영자" }).waitFor();
+    await page.getByRole("button", { name: "로그아웃" }).click();
+    await page.waitForURL("**/login");
+    await fill("second@x.kr");
+    await page.waitForURL("**/pending");
+    await page.getByText("승인을 기다리고 있어요").waitFor();
+    await page.close();
+  });
+});
 
 describe("화면", () => {
   let browser: Browser;
@@ -94,16 +136,39 @@ describe("화면", () => {
     const page = await browser.newPage();
     await mockApi(page, { configured: { mail: false, anthropic: false, naver: false } });
     await page.goto(BASE + "/");
-    await page.getByText("설정에서 메일 계정과 Claude API 키를 먼저 입력하세요").waitFor();
+    await page.getByText("설정에서 Claude API 키를 먼저 입력하세요").waitFor();
+    await page.close();
+  });
+
+  it("휴대폰 폭에서 작업 화면은 [기사]/[원문] 탭으로 바뀐다", async () => {
+    const page = await browser.newPage({ viewport: { width: 375, height: 800 } });
+    await mockApi(page);
+    await page.goto(BASE + "/articles/art-1");
+    await page.getByText("목포수협의 올해 위판액이 1,234억원을 기록했다.").waitFor();
+    await expect(page.locator("[data-source-id='1']").isVisible()).resolves.toBe(false);
+    await page.getByRole("tab", { name: "원문" }).click();
+    await expect(page.locator("[data-source-id='1']").isVisible()).resolves.toBe(true);
+    await expect(page.getByText("목포수협의 올해 위판액이 1,234억원을 기록했다.").isVisible()).resolves.toBe(false);
+    await page.close();
+  });
+
+  it("일반 회원에게는 운영자·설정 메뉴가 없다", async () => {
+    const page = await browser.newPage();
+    await mockApi(page, { role: "member" });
+    await page.goto(BASE + "/articles");
+    await page.getByRole("link", { name: "저장된 기사" }).waitFor();
+    await expect(page.getByRole("link", { name: "운영자" }).count()).resolves.toBe(0);
+    await expect(page.getByRole("link", { name: "설정" }).count()).resolves.toBe(0);
     await page.close();
   });
 
   it("휴대폰 폭(390px)에서 가로 스크롤이 없다", async () => {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await mockApi(page);
-    for (const url of ["/", "/articles/art-1", "/settings", "/upload", "/agencies"]) {
+    for (const url of ["/", "/articles/art-1", "/settings", "/upload", "/agencies", "/account", "/login", "/signup"]) {
       await page.goto(BASE + url);
-      await page.waitForLoadState("networkidle");
+      await page.waitForLoadState("load");
+      await page.waitForTimeout(800);
       const [sw, cw] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
       expect(sw, url).toBeLessThanOrEqual(cw);
     }

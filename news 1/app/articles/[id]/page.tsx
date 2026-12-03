@@ -7,7 +7,7 @@ import PhotoStrip from "@/components/PhotoStrip";
 import SourcePanel from "@/components/SourcePanel";
 import { api, jsonInit, KIND_LABEL, LENGTH_LABEL } from "@/lib/client";
 import { formatArticleText } from "@/lib/formatText";
-import type { PublicSettings } from "@/lib/settings";
+import { loadMe } from "@/lib/useMe";
 import type { Article, Draft } from "@/lib/types";
 
 export default function ArticlePage() {
@@ -20,18 +20,19 @@ export default function ArticlePage() {
   const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const [byline, setByline] = useState("");
+  const [tab, setTab] = useState<"draft" | "sources">("draft");
 
   useEffect(() => {
     api<Article>(`/api/articles/${id}`)
       .then((a) => { setArticle(a); setDraft(a.draft); })
       .catch((e) => setError((e as Error).message));
-    api<PublicSettings>("/api/settings").then((p) => setByline(p.byline)).catch(() => {});
+    loadMe().then((me) => setByline(me?.user.name ?? ""));
   }, [id]);
 
   async function copy(withMarks: boolean) {
     if (!article || !draft) return;
     await navigator.clipboard.writeText(formatArticleText({ ...article, draft }, { withMarks, byline }));
-    setMsg(withMarks ? "검토용으로 복사했습니다." : "송고용으로 복사했습니다.");
+    setMsg(withMarks ? "검토용으로 복사했어요." : "송고용으로 복사했어요.");
   }
 
   async function run(label: string, fn: () => Promise<void>) {
@@ -69,7 +70,11 @@ export default function ArticlePage() {
         <span className="chip">{LENGTH_LABEL[article.length]}</span>
         {unsupported > 0 && <span className="chip" style={{ color: "var(--bad)", borderColor: "var(--bad)" }}>⚠ {unsupported}문장 확인 필요</span>}
       </div>
-      <div className="work">
+      <div className="tabs" role="tablist" aria-label="보기 전환">
+        <button role="tab" aria-selected={tab === "draft"} onClick={() => setTab("draft")}>기사</button>
+        <button role="tab" aria-selected={tab === "sources"} onClick={() => setTab("sources")}>원문</button>
+      </div>
+      <div className="work" data-tab={tab}>
         <div className="stack">
           <div className="card">
             <DraftEditor draft={draft} editing={editing} selected={selected} onSelect={setSelected} onChange={setDraft} />

@@ -3,11 +3,13 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import InboxList, { targetsOf, type InboxTarget } from "@/components/InboxList";
 import LengthPicker from "@/components/LengthPicker";
+import Link from "next/link";
+import { useMe } from "@/lib/useMe";
 import { api, jsonInit } from "@/lib/client";
 import type { InboxItem } from "@/lib/mail";
 import type { Agency, Article, Length } from "@/lib/types";
 
-export default function InboxPage() {
+function AdminMailInbox() {
   const router = useRouter();
   const [items, setItems] = useState<InboxItem[] | null>(null);
   const [agencies, setAgencies] = useState<Agency[]>([]);
@@ -102,6 +104,19 @@ export default function InboxPage() {
         </button>
       </div>
       <p className="small muted">메일함은 읽기만 합니다. 메일을 지우거나 옮기지 않고, 읽음 표시도 바꾸지 않습니다.</p>
+    </div>
+  );
+}
+
+export default function Home() {
+  const me = useMe();
+  if (!me) return <p className="muted">불러오는 중…</p>;
+  if (me.user.role === "admin") return <AdminMailInbox />;
+  return (
+    <div className="card stack narrow">
+      <h1>보도자료</h1>
+      <p>보도자료 파일을 올리거나 내용을 붙여넣어 기사 초안을 만들 수 있어요.</p>
+      <div><Link className="button primary" href="/upload">파일 올리기</Link></div>
     </div>
   );
 }
