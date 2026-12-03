@@ -14,6 +14,7 @@ import { withQuota } from "./quota";
 import { getUser } from "./users";
 import { NotFoundError } from "./httpErrors";
 import { getPressItem, markPressDone } from "./press/pressStore";
+import { getStyle, hasStyle, styleBlock } from "./style";
 import type { Article, Length, Photo, Source } from "./types";
 
 export const BODY_ONLY = "(본문)";
@@ -61,8 +62,10 @@ async function build(
   if (!user) throw new UnauthorizedError();
   const agencyName = agencyId ? listAgencies().find((a) => a.id === agencyId)?.name ?? null : null;
   const tier = user.plan === "paid" ? "pro" : "basic";
+  const profile = tier === "pro" ? getStyle(userId) : null;
+  const style = hasStyle(profile) ? styleBlock(profile) : undefined;
   const verified = await withQuota(user, "press", () =>
-    withMeter({ userId, kind: "press" }, async () => verifyDraft(await writePressDraft(sources, { length, agencyName, tier }), sources)),
+    withMeter({ userId, kind: "press" }, async () => verifyDraft(await writePressDraft(sources, { length, agencyName, tier, style }), sources)),
   );
   const draft = { ...verified, checkItems: [...skipped, ...verified.checkItems] };
   const article: Article = {

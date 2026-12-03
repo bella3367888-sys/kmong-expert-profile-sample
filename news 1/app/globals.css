@@ -161,3 +161,8 @@ ol.steps { margin: 0; padding-left: 20px; }
 .press-snippet { margin: 2px 0 4px 26px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .sticky-actions { position: sticky; bottom: 0; background: var(--bg); padding: 8px 0; z-index: 2; }
 details > summary { cursor: pointer; }
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.compare-col { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+.compare-col[data-col="styled"] { border-color: var(--accent); }
+.headline-text { font-weight: 700; font-size: 1.1rem; }
+@media (max-width: 760px) { .compare { grid-template-columns: 1fr; } .compare[data-tab="base"] [data-col="styled"], .compare[data-tab="styled"] [data-col="base"] { display: none; } }

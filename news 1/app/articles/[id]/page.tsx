@@ -2,12 +2,13 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import CompareView from "@/components/CompareView";
 import DraftEditor from "@/components/DraftEditor";
 import PhotoStrip from "@/components/PhotoStrip";
 import SourcePanel from "@/components/SourcePanel";
 import { api, jsonInit, KIND_LABEL, LENGTH_LABEL } from "@/lib/client";
 import { formatArticleText } from "@/lib/formatText";
-import { loadMe } from "@/lib/useMe";
+import { loadMe, refreshMe, type Me } from "@/lib/useMe";
 import type { Article, Draft } from "@/lib/types";
 
 export default function ArticlePage() {
@@ -21,12 +22,13 @@ export default function ArticlePage() {
   const [selected, setSelected] = useState<number | null>(null);
   const [byline, setByline] = useState("");
   const [tab, setTab] = useState<"draft" | "sources">("draft");
+  const [me, setMe] = useState<Me | null>(null);
 
   useEffect(() => {
     api<Article>(`/api/articles/${id}`)
       .then((a) => { setArticle(a); setDraft(a.draft); })
       .catch((e) => setError((e as Error).message));
-    loadMe().then((me) => setByline(me?.user.name ?? ""));
+    loadMe().then((m) => { setMe(m); setByline(m?.user.name ?? ""); });
   }, [id]);
 
   async function copy(withMarks: boolean) {
@@ -54,6 +56,18 @@ export default function ArticlePage() {
     setEditing(false);
     setMsg("다시 검증했습니다.");
   });
+
+  const compare = () => run("내 문체 버전을 만드는 중… (1~2분)", async () => {
+    const a = await api<Article>(`/api/articles/${id}/style-preview`, jsonInit("POST", {}));
+    setArticle(a);
+    setMe(await refreshMe());
+    setMsg("내 문체 버전을 만들었어요. 아래에서 비교해 보세요.");
+  });
+  const adopt = () => {
+    if (!article?.styleDraft) return;
+    setDraft(article.styleDraft);
+    setMsg("내 문체 버전으로 바꿨어요. 저장을 눌러야 남아요.");
+  };
 
   if (error && !article) return <div className="error">{error}</div>;
   if (!article || !draft) return <p className="muted">불러오는 중…</p>;
@@ -86,10 +100,16 @@ export default function ArticlePage() {
             <button onClick={async () => { await save(); window.location.href = `/api/articles/${article.id}/export?format=docx`; }} disabled={Boolean(busy)}>워드 저장</button>
             <button onClick={() => copy(false)}>복사(송고용)</button>
             <button onClick={() => copy(true)}>복사(검토용)</button>
+            {article.kind === "press" && (
+              <button onClick={compare} disabled={Boolean(busy) || (me?.user.plan === "free" && (me?.usage?.styleTrialsLeft ?? 0) <= 0)}>
+                내 문체로 비교해 보기{me?.user.plan === "free" ? ` (체험 ${me?.usage?.styleTrialsLeft ?? 0}회 남음)` : ""}
+              </button>
+            )}
             {busy && <span className="small muted">{busy}</span>}
             {msg && <span className="small muted">{msg}</span>}
           </div>
           {error && <div className="error">{error}</div>}
+          {article.styleDraft && <CompareView base={draft} styled={article.styleDraft} free={me?.user.plan === "free"} onAdopt={adopt} />}
           <PhotoStrip articleId={article.id} photos={article.photos} />
         </div>
         <div className="sources">

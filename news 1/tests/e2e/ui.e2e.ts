@@ -35,9 +35,10 @@ const article = {
   },
 };
 
-const me = (role = "admin") => ({
-  user: { id: "u1", email: "a@x.kr", name: "홍길동", outlet: "전남매일", regions: ["목포"], phone: "", role, status: "active", plan: "paid",
+const me = (role = "admin", plan = "paid") => ({
+  user: { id: "u1", email: "a@x.kr", name: "홍길동", outlet: "전남매일", regions: ["목포"], phone: "", role, status: "active", plan,
     inboxToken: "abc123defg", inboxAddress: "abc123defg@in.example.kr", styleTrialsUsed: 0, createdAt: "2026-12-01" },
+  usage: { plan, period: plan === "free" ? "day" : "month", pressLeft: 4, adLeft: null, critiqueLeft: null, styleTrialsLeft: plan === "free" ? 3 : null },
 });
 
 const press = {
@@ -51,7 +52,7 @@ const press = {
   usage: { plan: "free", period: "day", pressLeft: 4, adLeft: null, critiqueLeft: null, styleTrialsLeft: 3 },
 };
 
-async function mockApi(page: Page, opts: { configured?: typeof configured; role?: string } = {}) {
+async function mockApi(page: Page, opts: { configured?: typeof configured; role?: string; plan?: string } = {}) {
   await page.context().addCookies([{ name: "nw_session", value: "fake", url: BASE }]);
   let created = 0;
   await page.route("**/api/**", async (route) => {
@@ -59,16 +60,22 @@ async function mockApi(page: Page, opts: { configured?: typeof configured; role?
     const m = route.request().method();
     const p = url.pathname;
     const ok = (body: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
-    if (p === "/api/auth/me") return ok(me(opts.role));
+    if (p === "/api/auth/me") return ok(me(opts.role, opts.plan));
     if (p === "/api/settings") return ok(settings(opts.configured));
     if (p === "/api/inbox") return ok(inbox);
     if (p === "/api/press") return ok(press);
+    if (p === "/api/style") return ok({ samples: ["기사 하나"], summary: { lead: "날짜로 시작", endings: "~했다", sentenceLength: "짧게", phrases: ["이에 따라"], headline: "주어+동사", quotes: "큰따옴표", other: "" } });
+    if (p === "/api/admin/users") return ok({ users: [{ id: "u2", email: "kim@x.kr", name: "김기자", outlet: "목포일보", regions: ["목포"], phone: "010-1111-2222", role: "member", status: "pending", plan: "free", createdAt: "2026-12-02T01:00:00Z", monthCostUsd: 0.42, monthCount: 3 }], monthTotalUsd: 12.3 });
+    if (p === "/api/admin/config") return ok({ free_daily_press: 5, paid_monthly_press: 300, paid_monthly_ad: 60, paid_monthly_critique: 30, style_trials: 3, monthly_cost_cap_usd: 200, price_krw: 0, price_text: "월 2만원", contact_text: "" });
+    if (p === "/api/admin/crawl") return ok([{ code: "muan", name: "무안군청", region: "무안", verified: true, enabled: true, note: null, listUrl: "https://www.muan.go.kr/x", lastOkAt: "2026-12-02T01:00:00Z", lastError: null, failSince: null },
+      { code: "mokpo", name: "목포시청", region: "목포", verified: false, enabled: false, note: "국내 서버에서 게시판 주소·구조 확인 필요 (해외 접속 차단으로 미확인)", listUrl: "https://www.mokpo.go.kr/x", lastOkAt: null, lastError: null, failSince: null }]);
     if (p === "/api/agencies") return ok([]);
     if (p === "/api/articles" && m === "POST") {
       created++;
       return ok({ ...article, id: `art-${created}` });
     }
     if (p.startsWith("/api/articles/") && p.includes("/photos/")) return route.fulfill({ status: 200, contentType: "image/png", body: Buffer.alloc(0) });
+    if (p.endsWith("/style-preview")) return ok({ ...article, styleDraft: { ...article.draft, headline: "목포수협이 1,234억 위판고를 올렸다" } });
     if (p.startsWith("/api/articles/")) return ok(article);
     if (p === "/api/articles") return ok([]);
     return route.fulfill({ status: 404, body: "{}" });
@@ -182,6 +189,17 @@ describe("화면", () => {
     await page.close();
   });
 
+  it("무료 회원: 내 문체 비교 → 나란히 보기와 유료 안내", async () => {
+    const page = await browser.newPage();
+    await mockApi(page, { role: "member", plan: "free" });
+    await page.goto(BASE + "/articles/art-1");
+    await page.getByRole("button", { name: "내 문체로 비교해 보기 (체험 3회 남음)" }).click();
+    await page.getByText("목포수협이 1,234억 위판고를 올렸다").waitFor();
+    await page.getByText("무료 초안 (일반 기사체)").waitFor();
+    await expect(page.getByRole("link", { name: "유료로 계속 쓰기" }).getAttribute("href")).resolves.toBe("/plans");
+    await page.close();
+  });
+
   it("일반 회원에게는 운영자·설정 메뉴가 없다", async () => {
     const page = await browser.newPage();
     await mockApi(page, { role: "member" });
@@ -195,7 +213,7 @@ describe("화면", () => {
   it("휴대폰 폭(390px)에서 가로 스크롤이 없다", async () => {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await mockApi(page);
-    for (const url of ["/", "/articles/art-1", "/settings", "/upload", "/agencies", "/account", "/login", "/signup"]) {
+    for (const url of ["/", "/articles/art-1", "/settings", "/upload", "/agencies", "/account", "/login", "/signup", "/style", "/admin", "/admin/config", "/admin/crawl"]) {
       await page.goto(BASE + url);
       await page.waitForLoadState("load");
       await page.waitForTimeout(800);
