@@ -10,7 +10,7 @@ const LENGTHS: Length[] = ["short", "normal", "long"];
 const toLength = (v: unknown): Length => (LENGTHS.includes(v as Length) ? (v as Length) : "normal");
 
 export async function GET() {
-  return handle(async () => listArticles());
+  return handle(async () => listArticles("legacy"));
 }
 
 export async function POST(req: Request) {

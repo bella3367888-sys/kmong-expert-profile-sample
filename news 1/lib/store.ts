@@ -13,25 +13,29 @@ function ensureSeed() {
   })();
 }
 
-export function saveArticle(a: Article): void {
-  getDb()
-    .prepare("INSERT OR REPLACE INTO articles (id, kind, title, created_at, json) VALUES (?, ?, ?, ?, ?)")
-    .run(a.id, a.kind, a.title, a.createdAt, JSON.stringify(a));
+export function saveArticle(userId: string, a: Article): void {
+  const db = getDb();
+  const owner = db.prepare("SELECT user_id FROM articles WHERE id = ?").get(a.id) as { user_id: string } | undefined;
+  if (owner && owner.user_id !== userId) throw new Error("다른 사용자의 기사 id입니다");
+  db.prepare("INSERT OR REPLACE INTO articles (id, user_id, kind, title, created_at, json) VALUES (?, ?, ?, ?, ?, ?)")
+    .run(a.id, userId, a.kind, a.title, a.createdAt, JSON.stringify({ ...a, userId }));
 }
 
-export function getArticle(id: string): Article | null {
-  const row = getDb().prepare("SELECT json FROM articles WHERE id = ?").get(id) as { json: string } | undefined;
+export function getArticle(userId: string, id: string): Article | null {
+  const row = getDb().prepare("SELECT json FROM articles WHERE id = ? AND user_id = ?").get(id, userId) as { json: string } | undefined;
   return row ? (JSON.parse(row.json) as Article) : null;
 }
 
-export function listArticles(): { id: string; kind: ArticleKind; title: string; createdAt: string }[] {
+export type ArticleRow = { id: string; kind: ArticleKind; title: string; createdAt: string };
+
+export function listArticles(userId: string): ArticleRow[] {
   return getDb()
-    .prepare("SELECT id, kind, title, created_at AS createdAt FROM articles ORDER BY created_at DESC")
-    .all() as { id: string; kind: ArticleKind; title: string; createdAt: string }[];
+    .prepare("SELECT id, kind, title, created_at AS createdAt FROM articles WHERE user_id = ? ORDER BY created_at DESC")
+    .all(userId) as ArticleRow[];
 }
 
-export function deleteArticle(id: string): void {
-  getDb().prepare("DELETE FROM articles WHERE id = ?").run(id);
+export function deleteArticle(userId: string, id: string): void {
+  getDb().prepare("DELETE FROM articles WHERE id = ? AND user_id = ?").run(id, userId);
 }
 
 export function listAgencies(): Agency[] {
@@ -50,18 +54,29 @@ export function deleteAgency(id: string): void {
   getDb().prepare("DELETE FROM agencies WHERE id = ?").run(id);
 }
 
-export function markMailProcessed(uid: number, attachment: string, articleId: string): void {
+export function markMailProcessed(userId: string, uid: number, attachment: string, articleId: string): void {
   getDb()
     .prepare("INSERT OR REPLACE INTO processed_mail (key, article_id) VALUES (?, ?)")
-    .run(`${uid}:${attachment}`, articleId);
+    .run(`${userId}:${uid}:${attachment}`, articleId);
 }
 
-export function processedMap(): Record<string, string> {
-  const rows = getDb().prepare("SELECT key, article_id FROM processed_mail").all() as { key: string; article_id: string }[];
-  return Object.fromEntries(rows.map((r) => [r.key, r.article_id]));
+/** 사용자의 처리 기록. 키는 `${uid}:${attachment}`. */
+export function processedMap(userId: string): Record<string, string> {
+  const prefix = `${userId}:`;
+  const rows = getDb()
+    .prepare("SELECT key, article_id FROM processed_mail WHERE substr(key, 1, ?) = ?")
+    .all(prefix.length, prefix) as { key: string; article_id: string }[];
+  return Object.fromEntries(rows.map((r) => [r.key.slice(prefix.length), r.article_id]));
 }
 
 /** 테스트 전용: 모든 테이블 비우기 */
 export function resetForTests(): void {
-  getDb().exec("DELETE FROM articles; DELETE FROM agencies; DELETE FROM processed_mail; DELETE FROM meta;");
+  const db = getDb();
+  const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[])
+    .map((t) => t.name)
+    .filter((n) => n !== "meta");
+  db.transaction(() => {
+    for (const t of tables) db.exec(`DELETE FROM ${t}`);
+    db.exec("DELETE FROM meta WHERE key <> 'schema_version'");
+  })();
 }

@@ -80,10 +80,10 @@ describe("API", () => {
   });
 
   it("기사 수정 저장", async () => {
-    store.saveArticle({ id: "a2", kind: "press", agencyId: null, title: "t", createdAt: "2026-12-02", length: "normal", sources: [], photos: [], draft: null });
+    store.saveArticle("legacy", { id: "a2", userId: "legacy", kind: "press", agencyId: null, title: "t", createdAt: "2026-12-02", length: "normal", sources: [], photos: [], draft: null });
     const res = await articleRoute.PUT(json({ title: "새 제목" }, "PUT"), params("a2"));
     expect(res.status).toBe(200);
-    expect(store.getArticle("a2")?.title).toBe("새 제목");
+    expect(store.getArticle("legacy", "a2")?.title).toBe("새 제목");
   });
 
   it("출입처 추가는 이름이 필요하다", async () => {

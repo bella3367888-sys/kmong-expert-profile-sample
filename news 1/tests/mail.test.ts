@@ -54,7 +54,7 @@ describe("listInbox", () => {
   });
 
   it("이미 처리한 첨부는 processed에 기사 id가 들어 있다", async () => {
-    store.markMailProcessed(3, "b.hwp", "art9");
+    store.markMailProcessed("legacy", 3, "b.hwp", "art9");
     const { client } = fake([h(3, "회의", "2026-12-02T01:00:00Z", ["b.hwp"])]);
     const [item] = await listInbox(3, client);
     expect(item.processed).toEqual({ "b.hwp": "art9" });

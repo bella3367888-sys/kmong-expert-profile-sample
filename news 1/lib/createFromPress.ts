@@ -54,6 +54,7 @@ async function build(
   const draft = { ...verified, checkItems: [...skipped, ...verified.checkItems] };
   const article: Article = {
     id,
+    userId: "legacy",
     kind: "press",
     agencyId,
     title: draft.headline || sources[0].label,
@@ -63,7 +64,7 @@ async function build(
     photos,
     draft,
   };
-  saveArticle(article);
+  saveArticle("legacy", article);
   return article;
 }
 
@@ -85,7 +86,7 @@ export async function createFromMail(uid: number, attachment: string, length: Le
   if (!sources.length) throw new ExtractError(skipped[0] ?? "메일에 기사로 쓸 내용이 없습니다.");
   const id = randomUUID();
   const article = await build(id, sources, savePhotos(id, mail.files), length, agencyId, skipped);
-  markMailProcessed(uid, attachment, id);
+  markMailProcessed("legacy", uid, attachment, id);
   return article;
 }
 

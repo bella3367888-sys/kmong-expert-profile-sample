@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 type Ctx = { params: Promise<{ id: string }> };
 
 function must(id: string): Article {
-  const a = getArticle(id);
+  const a = getArticle("legacy", id);
   if (!a) throw new NotFoundError();
   return a;
 }
@@ -29,7 +29,7 @@ export async function PUT(req: Request, { params }: Ctx) {
       ...(body.agencyId !== undefined ? { agencyId: body.agencyId } : {}),
       ...(body.draft ? { draft: body.draft } : {}),
     };
-    saveArticle(next);
+    saveArticle("legacy", next);
     return next;
   });
 }
@@ -37,7 +37,7 @@ export async function PUT(req: Request, { params }: Ctx) {
 export async function DELETE(_req: Request, { params }: Ctx) {
   return handle(async () => {
     const { id } = await params;
-    deleteArticle(id);
+    deleteArticle("legacy", id);
     fs.rmSync(path.join(dataDir(), "photos", path.basename(id)), { recursive: true, force: true });
     return { ok: true };
   });

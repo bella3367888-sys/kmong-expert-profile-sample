@@ -39,6 +39,7 @@ export interface Draft {
 
 export interface Article {
   id: string;
+  userId: string;
   kind: ArticleKind;
   agencyId: string | null;
   title: string;
@@ -47,6 +48,12 @@ export interface Article {
   sources: Source[];
   photos: Photo[];
   draft: Draft | null;
+  /** 무료 사용자의 "내 문체로 비교" 결과 */
+  styleDraft?: Draft | null;
+  /** 홍보기사 표시 문구 */
+  label?: string;
+  /** 보도자료 목록에서 만든 경우 그 항목 id */
+  pressId?: string;
 }
 
 export type AgencyCategory = "행정" | "소방·안전" | "경찰·법조" | "금융" | "의료" | "노동" | "수산·해양" | "기타";

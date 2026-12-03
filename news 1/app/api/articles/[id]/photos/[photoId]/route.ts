@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export async function GET(req: Request, { params }: { params: Promise<{ id: string; photoId: string }> }) {
   return handle(async () => {
     const { id, photoId } = await params;
-    const photo = getArticle(id)?.photos.find((p) => p.id === photoId);
+    const photo = getArticle("legacy", id)?.photos.find((p) => p.id === photoId);
     if (!photo) throw new NotFoundError();
     const file = path.resolve(dataDir(), photo.path);
     if (!file.startsWith(path.resolve(dataDir())) || !fs.existsSync(file)) throw new NotFoundError();

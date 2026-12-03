@@ -46,8 +46,8 @@ describe("createFromMail", () => {
     expect(fs.readFileSync(path.join(dir, a.photos[0].path)).toString()).toBe("JPEGDATA");
     expect(a.title).toBe("수협 위판 1234억");
     expect(a.draft?.lead.status).toBe("ok");
-    expect(store.getArticle(a.id)).toEqual(a);
-    expect(store.processedMap()["42:위판.hwp"]).toBe(a.id);
+    expect(store.getArticle("legacy", a.id)).toEqual(a);
+    expect(store.processedMap("legacy")["42:위판.hwp"]).toBe(a.id);
   });
 
   it("본문만 있는 메일은 (본문)으로 처리한다", async () => {
@@ -55,7 +55,7 @@ describe("createFromMail", () => {
     const a = await createFromMail(7, "(본문)", "short");
     expect(a.sources).toHaveLength(1);
     expect(a.sources[0].label).toBe("메일 본문");
-    expect(store.processedMap()["7:(본문)"]).toBe(a.id);
+    expect(store.processedMap("legacy")["7:(본문)"]).toBe(a.id);
   });
 
   it("첨부를 읽지 못하면 ExtractError, 기사는 저장하지 않는다", async () => {
@@ -64,8 +64,8 @@ describe("createFromMail", () => {
     const err = await createFromMail(9, "x.hwp", "normal").catch((e) => e);
     expect(err).toBeInstanceOf(ExtractError);
     expect(err.message).toContain("PDF로 저장");
-    expect(store.listArticles()).toHaveLength(0);
-    expect(store.processedMap()["9:x.hwp"]).toBeUndefined();
+    expect(store.listArticles("legacy")).toHaveLength(0);
+    expect(store.processedMap("legacy")["9:x.hwp"]).toBeUndefined();
   });
 });
 
@@ -118,7 +118,7 @@ describe("읽지 못한 파일은 건너뛰고 계속", () => {
     const a = await createFromMail(5, "x.hwp", "normal");
     expect(a.sources.map((s) => s.label)).toEqual(["메일 본문"]);
     expect(a.draft?.checkItems).toContain(`x.hwp: ${HWP_ERR}`);
-    expect(store.processedMap()["5:x.hwp"]).toBe(a.id);
+    expect(store.processedMap("legacy")["5:x.hwp"]).toBe(a.id);
   });
 
   it("쓸 수 있는 자료가 하나도 없으면 사유와 함께 ExtractError", async () => {

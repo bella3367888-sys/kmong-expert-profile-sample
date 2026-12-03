@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   return handle(async () => {
-    const a = getArticle((await params).id);
+    const a = getArticle("legacy", (await params).id);
     if (!a?.draft) throw new NotFoundError();
     const q = new URL(req.url).searchParams;
     const format = q.get("format") === "txt" ? "txt" : "docx";
