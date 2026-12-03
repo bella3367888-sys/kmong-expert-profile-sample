@@ -14,7 +14,7 @@
 
 ## 2. 설치와 실행
 
-이 폴더(`news-writer`)에서 명령 프롬프트(또는 터미널)를 열고:
+이 폴더(`news 1`)에서 명령 프롬프트(또는 터미널)를 열고:
 
 ```
 npm install
@@ -74,4 +74,4 @@ Claude API 사용료가 기사 한 건당 **대략 200~500원** 나올 것으로
 
 - 테스트: `npm test` (단위·API) / `npm run build && npm run test:e2e` (화면)
 - 데이터 위치 바꾸기: `NW_DATA_DIR`, `NW_DB_PATH`, `NW_SETTINGS_PATH`
-- 설계: `../docs/superpowers/specs/2026-12-02-news-writer-design.md`
+- 설계: `docs/specs/2026-12-02-news-writer-design.md`
