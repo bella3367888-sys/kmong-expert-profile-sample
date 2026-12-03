@@ -35,6 +35,10 @@ export interface Draft {
   lead: Sentence;
   body: Sentence[];
   checkItems: string[];
+  /** 지적기사: 기관 질의서 */
+  agencyQuestions?: string[];
+  /** 지적기사: 추가 취재 목록 */
+  followUps?: string[];
 }
 
 export interface Article {
