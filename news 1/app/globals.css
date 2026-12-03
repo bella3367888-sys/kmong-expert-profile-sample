@@ -167,3 +167,5 @@ details > summary { cursor: pointer; }
 .headline-text { font-weight: 700; font-size: 1.1rem; }
 @media (max-width: 760px) { .compare { grid-template-columns: 1fr; } .compare[data-tab="base"] [data-col="styled"], .compare[data-tab="styled"] [data-col="base"] { display: none; } }
 .label-chip { color: var(--bad); border-color: var(--bad); font-weight: 600; }
+.issue { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; cursor: pointer; }
+.issue.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }

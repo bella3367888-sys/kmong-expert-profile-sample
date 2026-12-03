@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import CompareView from "@/components/CompareView";
+import CritiqueExtras from "@/components/CritiqueExtras";
 import DraftEditor from "@/components/DraftEditor";
 import PhotoStrip from "@/components/PhotoStrip";
 import SourcePanel from "@/components/SourcePanel";
@@ -110,6 +111,7 @@ export default function ArticlePage() {
             {msg && <span className="small muted">{msg}</span>}
           </div>
           {error && <div className="error">{error}</div>}
+          {article.kind === "critique" && <CritiqueExtras draft={draft} />}
           {article.styleDraft && <CompareView base={draft} styled={article.styleDraft} free={me?.user.plan === "free"} onAdopt={adopt} />}
           <PhotoStrip articleId={article.id} photos={article.photos} />
         </div>

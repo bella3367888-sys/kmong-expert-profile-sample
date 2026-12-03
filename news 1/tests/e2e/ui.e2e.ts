@@ -64,6 +64,9 @@ async function mockApi(page: Page, opts: { configured?: typeof configured; role?
     if (p === "/api/settings") return ok(settings(opts.configured));
     if (p === "/api/inbox") return ok(inbox);
     if (p === "/api/press") return ok(press);
+    if (p === "/api/critique/search") return ok({ sessionId: "s1", sources: [{ id: 1, label: "[뉴스] 정류장 의자 고장", origin: "web", date: "2026-12-01", text: "t", truncated: false }, { id: 2, label: "[제보] 기자가 입력한 제보", origin: "paste", date: null, text: "t", truncated: false }],
+      issues: [{ title: "정류장 온열의자 고장 잇따라", summary: "설치 1년 만에 고장", sourceIds: [1, 2], kinds: ["뉴스", "제보"], latest: "2026-12-01" }] });
+    if (p === "/api/critique/draft") return ok({ ...article, id: "cr-1", kind: "critique" });
     if (p === "/api/ad" && m === "POST") return ok({ ...article, id: "ad-1", kind: "ad", label: "[광고]" });
     if (p === "/api/plans") return ok({ free_daily_press: 5, style_trials: 3, paid_monthly_press: 300, paid_monthly_ad: 60, paid_monthly_critique: 30, price_text: "월 2만원으로 모든 기능", contact_text: "운영자 010-0000-0000", price_krw: 0, canPay: false });
     if (p === "/api/style") return ok({ samples: ["기사 하나"], summary: { lead: "날짜로 시작", endings: "~했다", sentenceLength: "짧게", phrases: ["이에 따라"], headline: "주어+동사", quotes: "큰따옴표", other: "" } });
@@ -227,6 +230,21 @@ describe("화면", () => {
     await expect(page.getByLabel("표시 문구").inputValue()).resolves.toBe("[광고]");
     await page.getByRole("button", { name: "홍보기사 만들기" }).click();
     await page.waitForURL("**/articles/ad-1");
+    await page.close();
+  });
+
+  it("유료 회원: 지적기사 — 자료 찾기, 사안 고르기, 초안", async () => {
+    const page = await browser.newPage();
+    await mockApi(page, { role: "member", plan: "paid" });
+    await page.goto(BASE + "/critique");
+    await page.getByLabel("기관").fill("목포시");
+    await page.getByLabel("키워드").fill("온열의자");
+    await page.getByRole("button", { name: "자료 찾기" }).click();
+    await page.getByText("정류장 온열의자 고장 잇따라").waitFor();
+    await page.getByText(/근거 2건 · 뉴스, 제보/).waitFor();
+    await page.getByRole("radio").check();
+    await page.getByRole("button", { name: "3. 이 사안으로 초안 쓰기" }).click();
+    await page.waitForURL("**/articles/cr-1");
     await page.close();
   });
 
