@@ -64,6 +64,7 @@ async function mockApi(page: Page, opts: { configured?: typeof configured; role?
     if (p === "/api/settings") return ok(settings(opts.configured));
     if (p === "/api/inbox") return ok(inbox);
     if (p === "/api/press") return ok(press);
+    if (p === "/api/ad" && m === "POST") return ok({ ...article, id: "ad-1", kind: "ad", label: "[광고]" });
     if (p === "/api/plans") return ok({ free_daily_press: 5, style_trials: 3, paid_monthly_press: 300, paid_monthly_ad: 60, paid_monthly_critique: 30, price_text: "월 2만원으로 모든 기능", contact_text: "운영자 010-0000-0000", price_krw: 0, canPay: false });
     if (p === "/api/style") return ok({ samples: ["기사 하나"], summary: { lead: "날짜로 시작", endings: "~했다", sentenceLength: "짧게", phrases: ["이에 따라"], headline: "주어+동사", quotes: "큰따옴표", other: "" } });
     if (p === "/api/admin/users") return ok({ users: [{ id: "u2", email: "kim@x.kr", name: "김기자", outlet: "목포일보", regions: ["목포"], phone: "010-1111-2222", role: "member", status: "pending", plan: "free", createdAt: "2026-12-02T01:00:00Z", monthCostUsd: 0.42, monthCount: 3 }], monthTotalUsd: 12.3 });
@@ -215,6 +216,17 @@ describe("화면", () => {
     await page.getByText("하루 5건 · 일반 기사체").waitFor();
     await page.getByText("유료로 바꾸려면 운영자에게 문의해 주세요.").waitFor();
     await page.getByText("연락처: 운영자 010-0000-0000").waitFor();
+    await page.close();
+  });
+
+  it("유료 회원: 광고 원고를 붙여넣고 홍보기사를 만든다", async () => {
+    const page = await browser.newPage();
+    await mockApi(page, { role: "member", plan: "paid" });
+    await page.goto(BASE + "/ad/new");
+    await page.getByLabel("또는 광고 원고 붙여넣기").fill("바다향 횟집 개업");
+    await expect(page.getByLabel("표시 문구").inputValue()).resolves.toBe("[광고]");
+    await page.getByRole("button", { name: "홍보기사 만들기" }).click();
+    await page.waitForURL("**/articles/ad-1");
     await page.close();
   });
 

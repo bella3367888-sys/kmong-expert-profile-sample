@@ -81,6 +81,7 @@ export default function ArticlePage() {
       <div className="row small muted">
         <Link href="/articles">← 저장된 기사</Link>
         <span className="chip">{KIND_LABEL[article.kind]}</span>
+        {article.kind === "ad" && article.label && <span className="chip label-chip" title="제목 앞에 붙는 표시 문구">{article.label}</span>}
         <span className="chip">{LENGTH_LABEL[article.length]}</span>
         {unsupported > 0 && <span className="chip" style={{ color: "var(--bad)", borderColor: "var(--bad)" }}>⚠ {unsupported}문장 확인 필요</span>}
       </div>

@@ -166,3 +166,4 @@ details > summary { cursor: pointer; }
 .compare-col[data-col="styled"] { border-color: var(--accent); }
 .headline-text { font-weight: 700; font-size: 1.1rem; }
 @media (max-width: 760px) { .compare { grid-template-columns: 1fr; } .compare[data-tab="base"] [data-col="styled"], .compare[data-tab="styled"] [data-col="base"] { display: none; } }
+.label-chip { color: var(--bad); border-color: var(--bad); font-weight: 600; }

@@ -26,10 +26,9 @@ const article: Article = {
 };
 
 describe("draftToText", () => {
-  beforeEach(() => saveSettings({ byline: "홍길동" }));
 
   it("송고용은 출처 번호 없이 바이라인 포함", () => {
-    const t = draftToText(article, { withMarks: false });
+    const t = draftToText(article, { withMarks: false, byline: "홍길동" });
     expect(t).toContain("목포수협 위판액 1,234억");
     expect(t).toContain("위판액이 1,234억원을 기록했다.");
     expect(t).toContain("홍길동 기자");
@@ -38,7 +37,7 @@ describe("draftToText", () => {
   });
 
   it("검토용은 출처 번호·출처 목록·확인 사항 포함", () => {
-    const t = draftToText(article, { withMarks: true });
+    const t = draftToText(article, { withMarks: true, byline: "홍길동" });
     expect(t).toContain("[1]");
     expect(t).toContain("출처 목록");
     expect(t).toContain("수협.hwp");
@@ -47,7 +46,7 @@ describe("draftToText", () => {
   });
 
   it("전화번호를 가린다", () => {
-    expect(draftToText(article, { withMarks: false })).not.toMatch(/061-270-1234/);
+    expect(draftToText(article, { withMarks: false, byline: "홍길동" })).not.toMatch(/061-270-1234/);
   });
 
   it("파일 이름", () => {
@@ -57,7 +56,7 @@ describe("draftToText", () => {
 
 describe("draftToDocx", () => {
   it("워드 파일에 제목과 형광 표시가 들어간다", async () => {
-    const buf = await draftToDocx(article);
+    const buf = await draftToDocx(article, "홍길동");
     expect(buf.subarray(0, 2).toString()).toBe("PK");
     const xml = await (await JSZip.loadAsync(buf)).file("word/document.xml")!.async("string");
     expect(xml).toContain("목포수협 위판액 1,234억");

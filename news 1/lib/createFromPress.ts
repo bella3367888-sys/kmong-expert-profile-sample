@@ -15,6 +15,7 @@ import { getUser } from "./users";
 import { NotFoundError } from "./httpErrors";
 import { getPressItem, markPressDone } from "./press/pressStore";
 import { getStyle, hasStyle, styleBlock } from "./style";
+import { writeAdDraft, type AdLabel } from "./adDraft";
 import type { Article, Length, Photo, Source } from "./types";
 
 export const BODY_ONLY = "(본문)";
@@ -152,5 +153,47 @@ export async function createFromPressItem(userId: string, pressId: string, lengt
   const id = randomUUID();
   const article = await build(userId, id, sources, savePhotos(userId, id, files), length, null, skipped, { pressId });
   markPressDone(userId, pressId, id);
+  return article;
+}
+
+/** 올린 파일·붙여넣은 글에서 자료와 사진을 나눈다. */
+async function collectUploads(files: { fileName: string; data: Buffer }[], pasted: string, pastedLabel: string) {
+  const sources: Source[] = [];
+  const skipped: string[] = [];
+  for (const f of files.filter((f) => attachmentKind(f.fileName) !== "photo")) {
+    const doc = await readDoc(f.fileName, f.data);
+    if ("skipped" in doc) skipped.push(doc.skipped);
+    else sources.push({ id: sources.length + 1, label: f.fileName, origin: "upload", fileName: f.fileName, date: null, ...doc });
+  }
+  if (pasted.trim()) {
+    const text = pasted.trim();
+    sources.push({ id: sources.length + 1, label: pastedLabel, origin: "paste", date: null, text: text.slice(0, 20000), truncated: text.length > 20000 });
+  }
+  return { sources, skipped };
+}
+
+/** 업체 광고 원고로 홍보기사를 만든다 (유료). */
+export async function createAd(
+  userId: string,
+  files: { fileName: string; data: Buffer }[],
+  pasted: string,
+  opts: { label: AdLabel; memo: string; medical: boolean; length: Length },
+): Promise<Article> {
+  const user = getUser(userId);
+  if (!user) throw new UnauthorizedError();
+  const { sources, skipped } = await collectUploads(files, pasted, "광고 원고");
+  if (!sources.length) throw new ExtractError(skipped.length ? skipped.join(" / ") : "광고 원고 파일을 올리거나 내용을 붙여넣어 주세요.");
+  const profile = getStyle(userId);
+  const style = hasStyle(profile) ? styleBlock(profile) : undefined;
+  const verified = await withQuota(user, "ad", () =>
+    withMeter({ userId, kind: "ad" }, async () => verifyDraft(await writeAdDraft(sources, { length: opts.length, memo: opts.memo, medical: opts.medical, style }), sources)),
+  );
+  const id = randomUUID();
+  const draft = { ...verified, checkItems: [...skipped, ...verified.checkItems] };
+  const article: Article = {
+    id, userId, kind: "ad", label: opts.label, agencyId: null, title: draft.headline || "홍보기사", createdAt: new Date().toISOString(),
+    length: opts.length, sources, photos: savePhotos(userId, id, files), draft,
+  };
+  saveArticle(userId, article);
   return article;
 }

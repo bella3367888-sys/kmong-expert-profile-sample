@@ -1,11 +1,10 @@
 import { formatArticleText, sentenceText } from "./formatText";
-import { getSettings } from "./settings";
 import type { Article } from "./types";
 
 export { sentenceText };
 
-export function draftToText(a: Article, opts: { withMarks: boolean }): string {
-  return formatArticleText(a, { withMarks: opts.withMarks, byline: getSettings().byline });
+export function draftToText(a: Article, opts: { withMarks: boolean; byline: string }): string {
+  return formatArticleText(a, opts);
 }
 
 export function exportFileName(a: Article, ext: "docx" | "txt"): string {
