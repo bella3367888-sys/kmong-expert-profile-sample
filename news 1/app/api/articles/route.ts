@@ -1,5 +1,5 @@
 import { requireAdmin, requireUser } from "@/lib/auth";
-import { createFromMail, createFromUpload } from "@/lib/createFromPress";
+import { createFromMail, createFromPressItem, createFromUpload } from "@/lib/createFromPress";
 import { BadRequestError, handle } from "@/lib/errors";
 import { listArticles } from "@/lib/store";
 import type { Length } from "@/lib/types";
@@ -26,7 +26,11 @@ export async function POST(req: Request) {
       const agencyId = String(form.get("agencyId") ?? "") || null;
       return createFromUpload(user.id, files, String(form.get("pasted") ?? ""), toLength(form.get("length")), agencyId);
     }
-    const body = (await req.json()) as { from?: string; uid?: number; attachment?: string; length?: string; agencyId?: string | null };
+    const body = (await req.json()) as { from?: string; uid?: number; attachment?: string; length?: string; agencyId?: string | null; pressId?: string };
+    if (body.from === "press") {
+      if (typeof body.pressId !== "string" || !body.pressId) throw new BadRequestError("요청이 올바르지 않습니다.");
+      return createFromPressItem(user.id, body.pressId, toLength(body.length));
+    }
     if (body.from !== "mail" || typeof body.uid !== "number" || !body.attachment) throw new BadRequestError("요청이 올바르지 않습니다.");
     requireAdmin(req);
     return createFromMail(user.id, body.uid, body.attachment, toLength(body.length), body.agencyId ?? null);

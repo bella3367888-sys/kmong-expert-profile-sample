@@ -157,3 +157,7 @@ ol.steps { margin: 0; padding-left: 20px; }
 .grow { flex: 1; min-width: 200px; }
 .bad-text { color: var(--bad); }
 .ok-text { color: var(--ok); }
+.chip.mine { color: var(--accent); border-color: var(--accent); }
+.press-snippet { margin: 2px 0 4px 26px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sticky-actions { position: sticky; bottom: 0; background: var(--bg); padding: 8px 0; z-index: 2; }
+details > summary { cursor: pointer; }

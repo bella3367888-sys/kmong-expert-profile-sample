@@ -40,6 +40,17 @@ const me = (role = "admin") => ({
     inboxToken: "abc123defg", inboxAddress: "abc123defg@in.example.kr", styleTrialsUsed: 0, createdAt: "2026-12-01" },
 });
 
+const press = {
+  items: [
+    { id: "pr1", origin: "web", agencyCode: "muan", region: "무안", title: "무안군, 한랭질환 예방 나서", url: "https://www.muan.go.kr/x", from: "무안군청",
+      postedAt: "2026-12-02T06:00:00.000Z", fetchedAt: "2026-12-02T06:10:00.000Z", snippet: "무안군은 겨울철 한파로…", files: [{ index: 0, name: "붙임.hwp", kind: "doc" }], doneArticleId: null },
+    { id: "pr2", origin: "mail", agencyCode: null, region: null, title: "[보도자료] 수협 위판액", url: null, from: "a@suhyup.kr",
+      postedAt: "2026-12-02T05:00:00.000Z", fetchedAt: "2026-12-02T05:00:00.000Z", snippet: "위판액 1,234억", files: [], doneArticleId: "art-9" },
+  ],
+  other: [{ id: "o1", subject: "[네이버 메일] 자동전달 설정 확인", from: "mail@naver.com", receivedAt: "2026-12-02T01:00:00.000Z", bodyText: "확인 https://mail.naver.com/confirm" }],
+  usage: { plan: "free", period: "day", pressLeft: 4, adLeft: null, critiqueLeft: null, styleTrialsLeft: 3 },
+};
+
 async function mockApi(page: Page, opts: { configured?: typeof configured; role?: string } = {}) {
   await page.context().addCookies([{ name: "nw_session", value: "fake", url: BASE }]);
   let created = 0;
@@ -51,6 +62,7 @@ async function mockApi(page: Page, opts: { configured?: typeof configured; role?
     if (p === "/api/auth/me") return ok(me(opts.role));
     if (p === "/api/settings") return ok(settings(opts.configured));
     if (p === "/api/inbox") return ok(inbox);
+    if (p === "/api/press") return ok(press);
     if (p === "/api/agencies") return ok([]);
     if (p === "/api/articles" && m === "POST") {
       created++;
@@ -107,12 +119,30 @@ describe("화면", () => {
     const page = await browser.newPage();
     await mockApi(page);
     await page.goto(BASE + "/");
+    await page.getByRole("tab", { name: "내 네이버 메일" }).click();
     await page.getByText("목포수협 위판액 역대 최고").waitFor();
     await page.getByRole("checkbox", { name: /위판\.hwp/ }).check();
     await page.getByRole("checkbox", { name: /관광\.pdf/ }).check();
     await page.getByRole("button", { name: "선택한 보도자료로 기사 초안 만들기" }).click();
     await page.waitForURL("**/articles/art-1");
     await page.getByText("목포수협의 올해 위판액이 1,234억원을 기록했다.").waitFor();
+    await page.close();
+  });
+
+  it("보도자료 목록: 출처 배지·작성됨·기타 메일 링크, 선택해서 초안 만들기", async () => {
+    const page = await browser.newPage();
+    await mockApi(page, { role: "member" });
+    await page.goto(BASE + "/");
+    await page.getByText("무안군, 한랭질환 예방 나서").waitFor();
+    await page.getByText("홈페이지", { exact: true }).waitFor();
+    await page.getByText("내 메일", { exact: true }).waitFor();
+    await expect(page.getByRole("link", { name: "작성됨" }).getAttribute("href")).resolves.toBe("/articles/art-9");
+    await page.getByText(/오늘 남은 기사/).waitFor();
+    await page.getByText(/기타 메일 1통/).click();
+    await expect(page.getByRole("link", { name: "https://mail.naver.com/confirm" }).count()).resolves.toBe(1);
+    await page.getByRole("checkbox", { name: "무안군, 한랭질환 예방 나서" }).check();
+    await page.getByRole("button", { name: "선택한 보도자료로 기사 초안 만들기" }).click();
+    await page.waitForURL("**/articles/art-1");
     await page.close();
   });
 

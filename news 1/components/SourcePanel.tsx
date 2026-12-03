@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { highlightPatterns, splitHighlights } from "@/lib/highlight";
 import type { Source } from "@/lib/types";
 
-const ORIGIN = { mail: "메일", upload: "올린 파일", paste: "붙여넣기" } as const;
+const ORIGIN = { mail: "메일", upload: "올린 파일", paste: "붙여넣기", web: "기관 홈페이지" } as const;
 
 export default function SourcePanel({ sources, activeIds, activeText }: { sources: Source[]; activeIds: number[]; activeText: string }) {
   const refs = useRef<Record<number, HTMLDivElement | null>>({});

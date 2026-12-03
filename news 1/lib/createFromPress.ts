@@ -12,6 +12,8 @@ import { UnauthorizedError } from "./httpErrors";
 import { withMeter } from "./meter";
 import { withQuota } from "./quota";
 import { getUser } from "./users";
+import { NotFoundError } from "./httpErrors";
+import { getPressItem, markPressDone } from "./press/pressStore";
 import type { Article, Length, Photo, Source } from "./types";
 
 export const BODY_ONLY = "(본문)";
@@ -53,6 +55,7 @@ async function build(
   length: Length,
   agencyId: string | null,
   skipped: string[] = [],
+  extra: Partial<Article> = {},
 ): Promise<Article> {
   const user = getUser(userId);
   if (!user) throw new UnauthorizedError();
@@ -73,6 +76,7 @@ async function build(
     sources,
     photos,
     draft,
+    ...extra,
   };
   saveArticle(userId, article);
   return article;
@@ -121,4 +125,29 @@ export async function createFromUpload(
   if (!sources.length) throw new ExtractError(skipped.length ? skipped.join(" / ") : "보도자료 파일을 올리거나 내용을 붙여넣어 주세요.");
   const id = randomUUID();
   return build(userId, id, sources, savePhotos(userId, id, files), length, agencyId, skipped);
+}
+
+/** 보도자료 목록의 항목(홈페이지 공용 또는 내 메일)으로 기사를 만든다. */
+export async function createFromPressItem(userId: string, pressId: string, length: Length): Promise<Article> {
+  const item = getPressItem(userId, pressId);
+  if (!item) throw new NotFoundError("보도자료를 찾을 수 없어요");
+  const date = (item.postedAt ?? item.fetchedAt).slice(0, 10);
+  const origin = item.origin === "web" ? "web" : "mail";
+  const sources: Source[] = [];
+  const skipped: string[] = [];
+  const files = item.files.map((f) => ({ fileName: f.name, data: fs.readFileSync(path.join(dataDir(), f.path)) }));
+  for (const f of files.filter((x) => attachmentKind(x.fileName) === "doc")) {
+    const doc = await readDoc(f.fileName, f.data);
+    if ("skipped" in doc) skipped.push(doc.skipped);
+    else sources.push({ id: sources.length + 1, label: f.fileName, origin, fileName: f.fileName, date, ...doc });
+  }
+  if (item.bodyText.trim()) {
+    const text = item.bodyText.trim();
+    sources.push({ id: sources.length + 1, label: item.origin === "web" ? `${item.from ?? "기관"} 게시글` : "메일 본문", origin, date, text: text.slice(0, 20000), truncated: text.length > 20000 });
+  }
+  if (!sources.length) throw new ExtractError(skipped[0] ?? "이 보도자료에는 기사로 쓸 내용이 없어요.");
+  const id = randomUUID();
+  const article = await build(userId, id, sources, savePhotos(userId, id, files), length, null, skipped, { pressId });
+  markPressDone(userId, pressId, id);
+  return article;
 }

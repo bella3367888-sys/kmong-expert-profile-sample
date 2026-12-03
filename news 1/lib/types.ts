@@ -4,7 +4,7 @@ export type Length = "short" | "normal" | "long";
 export interface Source {
   id: number;
   label: string;
-  origin: "mail" | "upload" | "paste";
+  origin: "mail" | "upload" | "paste" | "web";
   mailUid?: number;
   fileName?: string;
   date: string | null;
