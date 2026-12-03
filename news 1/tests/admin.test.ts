@@ -96,3 +96,19 @@ describe("PC판 자료 옮기기", () => {
     expect(importPc(old, admin.user.id).articles).toBe(0);
   });
 });
+
+describe("수집 상태 API", async () => {
+  const crawlRoute = await import("@/app/api/admin/crawl/route");
+  it("운영자만, 켜기·끄기", async () => {
+    store.resetForTests();
+    const admin = await makeUser("admin@x.kr");
+    const member = await makeUser("m@x.kr");
+    expect((await crawlRoute.GET(req("/x", { cookie: member.cookie }))).status).toBe(403);
+    const list = await (await crawlRoute.GET(req("/x", { cookie: admin.cookie }))).json();
+    expect(list.find((s: { code: string }) => s.code === "muan")).toMatchObject({ enabled: true, verified: true });
+    await crawlRoute.POST(req("/x", { method: "POST", cookie: admin.cookie, json: { code: "muan", enabled: false } }));
+    const after = await (await crawlRoute.GET(req("/x", { cookie: admin.cookie }))).json();
+    expect(after.find((s: { code: string }) => s.code === "muan").enabled).toBe(false);
+    expect((await crawlRoute.POST(req("/x", { method: "POST", cookie: admin.cookie, json: { code: "nope", enabled: true } }))).status).toBe(400);
+  });
+});
