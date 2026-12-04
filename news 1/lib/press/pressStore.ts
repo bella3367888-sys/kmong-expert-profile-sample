@@ -47,8 +47,14 @@ function toItem(r: Row): PressItem {
 
 const MAX_BODY = 20000;
 
+/** 디스크용 이름: 금지 문자를 바꾸고, 확장자는 살린 채 180바이트 안으로 줄인다 (한글은 글자당 3바이트). */
 function safeName(name: string): string {
-  return name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(-120) || "file";
+  const cleaned = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_") || "file";
+  const dot = cleaned.lastIndexOf(".");
+  const ext = dot > 0 && cleaned.length - dot <= 8 ? cleaned.slice(dot) : "";
+  let stem = ext ? cleaned.slice(0, dot) : cleaned;
+  while (Buffer.byteLength(stem + ext) > 180) stem = stem.slice(0, -1);
+  return stem + ext;
 }
 
 export interface NewPressItem {

@@ -119,7 +119,8 @@ describe("지금 모으기 (기다렸다가 결과)", async () => {
     store.resetForTests();
     const admin = await makeUser("admin@x.kr");
     const { setCrawlEnabled } = await import("@/lib/crawl/runner");
-    for (const c of ["muan", "shinan"]) setCrawlEnabled(c, false);
+    const { AGENCY_SOURCES } = await import("@/lib/crawl/agencies");
+    for (const a of AGENCY_SOURCES) setCrawlEnabled(a.code, false);
     const res = await crawlRoute.POST(req("/x", { method: "POST", cookie: admin.cookie, json: { run: true, wait: true } }));
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ done: true, results: {} });

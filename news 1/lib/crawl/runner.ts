@@ -2,6 +2,7 @@ import { getDb } from "../db";
 import { savePressItem } from "../press/pressStore";
 import { attachmentKind } from "../pressFilter";
 import { normalizeUrl, parseDetail, parseList } from "./adapter";
+import https from "node:https";
 import { AGENCY_SOURCES, type AgencySource } from "./agencies";
 
 type Fetcher = typeof fetch;
@@ -17,7 +18,45 @@ function charsetOf(contentType: string | null, head: string): string {
   return cs === "ks_c_5601-1987" || cs === "euc_kr" ? "euc-kr" : cs;
 }
 
-async function fetchBytes(f: Fetcher, url: string): Promise<{ data: Buffer; contentType: string | null }> {
+type Got = { data: Buffer; contentType: string | null };
+export type InsecureGet = (url: string) => Promise<Got>;
+
+const TLS_CODES = /CERT|UNABLE_TO_VERIFY|SELF_SIGNED|UNABLE_TO_GET_ISSUER|ERR_TLS/;
+function isTlsError(e: unknown): boolean {
+  const c = (e as { cause?: { code?: string; message?: string } })?.cause;
+  return Boolean(c && (TLS_CODES.test(c.code ?? "") || /certificate/i.test(c.message ?? "")));
+}
+
+/**
+ * 인증서 설정이 불완전한 관공서 사이트용: 인증서 검사를 끄고 받는다.
+ * 공개 보도자료 게시판을 읽는 데에만 쓴다 (로그인·개인정보 전송 없음).
+ */
+export const insecureGet: InsecureGet = (url, redirects = 5 as unknown as never) =>
+  new Promise((resolve, reject) => {
+    const left = typeof redirects === "number" ? redirects : 5;
+    const req = https.get(url, { rejectUnauthorized: false, headers: { "user-agent": UA, accept: "text/html,*/*" }, timeout: 30_000 }, (res) => {
+      if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && left > 0) {
+        res.resume();
+        resolve((insecureGet as (u: string, n: number) => Promise<Got>)(new URL(res.headers.location, url).toString(), left - 1));
+        return;
+      }
+      if (!res.statusCode || res.statusCode >= 400) {
+        res.resume();
+        reject(new Error(`HTTP ${res.statusCode}`));
+        return;
+      }
+      const chunks: Buffer[] = [];
+      res.on("data", (c: Buffer) => chunks.push(c));
+      res.on("end", () => resolve({ data: Buffer.concat(chunks), contentType: (res.headers["content-type"] as string) ?? null }));
+      res.on("error", reject);
+    });
+    req.on("timeout", () => req.destroy(new Error("시간 초과")));
+    req.on("error", reject);
+  });
+
+let insecure: InsecureGet = insecureGet;
+
+async function fetchBytes(f: Fetcher, url: string): Promise<Got> {
   let last: unknown;
   for (let i = 0; i < 3; i++) {
     try {
@@ -26,6 +65,7 @@ async function fetchBytes(f: Fetcher, url: string): Promise<{ data: Buffer; cont
       return { data: Buffer.from(await res.arrayBuffer()), contentType: res.headers.get("content-type") };
     } catch (e) {
       last = e;
+      if (isTlsError(e)) return insecure(url);
       if (i < 2) await new Promise((r) => setTimeout(r, 500 * (i + 1)));
     }
   }
@@ -46,6 +86,8 @@ export interface CrawlOptions {
   maxItems?: number;
   maxAgeDays?: number;
   now?: Date;
+  /** 테스트용: 인증서 오류 때 쓰는 받기 함수 */
+  insecureGet?: InsecureGet;
 }
 
 function exists(key: string): boolean {
@@ -54,11 +96,26 @@ function exists(key: string): boolean {
 
 /** 한 기관 게시판의 새 글을 저장한다. */
 export async function crawlOne(src: AgencySource, f: Fetcher = fetch, opts: CrawlOptions = {}): Promise<{ added: number }> {
+  insecure = opts.insecureGet ?? insecureGet;
   const now = opts.now ?? new Date();
   const minDate = new Date(now.getTime() - (opts.maxAgeDays ?? 7) * 86400_000).toISOString().slice(0, 10);
-  const parsed = parseList(src, await fetchHtml(f, src.listUrl), src.listUrl);
-  if (!parsed.length) throw new Error("게시판에서 글을 하나도 찾지 못했어요 (게시판 구조나 주소가 바뀐 것 같아요)");
+  const parsed: ReturnType<typeof parseList> = [];
+  const boardErrors: string[] = [];
+  for (const url of [src.listUrl, ...(src.extraUrls ?? [])]) {
+    try {
+      parsed.push(...parseList(src, await fetchHtml(f, url), url));
+    } catch (e) {
+      boardErrors.push(e instanceof Error ? `${e.message}${e.cause instanceof Error ? ` (${e.cause.message})` : ""}` : String(e));
+    }
+  }
+  if (!parsed.length) {
+    if (boardErrors.length) throw new Error(boardErrors[0]);
+    throw new Error("게시판에서 글을 하나도 찾지 못했어요 (게시판 구조나 주소가 바뀐 것 같아요)");
+  }
+  const inc = src.includeTitle ? new RegExp(src.includeTitle) : null;
+  const exc = src.excludeTitle ? new RegExp(src.excludeTitle) : null;
   const list = parsed
+    .filter((it) => (!inc || inc.test(it.title)) && (!exc || !exc.test(it.title)))
     .filter((it) => !it.date || it.date >= minDate)
     .slice(0, opts.maxItems ?? 10);
   let added = 0;

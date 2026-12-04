@@ -6,6 +6,7 @@ export interface ListItem {
   title: string;
   url: string;
   date: string | null;
+  dept?: string;
 }
 
 export interface Detail {
@@ -14,13 +15,22 @@ export interface Detail {
   files: { name: string; url: string }[];
 }
 
-const DATE = /(20\d{2})[-.\/년]\s?(\d{1,2})[-.\/월]\s?(\d{1,2})/;
+const DATE = /(20\d{2})\s*[-.\/년]\s*(\d{1,2})\s*[-.\/월]\s*(\d{1,2})/;
+const DATE_SHORT = /(?<!\d)(\d{2})\.(\d{2})\.(\d{2})(?!\d)/;
+const DATE_MD_TIME = /(?<!\d)(\d{2})-(\d{2}) \d{2}:\d{2}/;
 const VOLATILE_PARAMS = ["page", "pageindex", "pageno", "cpage", "pg", "search", "keyword", "searchkeyword", "searchcnd", "searchwrd", "sch", "q"];
 
-export function toDate(s: string): string | null {
-  const m = s.match(DATE);
-  if (!m) return null;
-  return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+const ymd = (y: number, m: number, d: number) => (m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}` : null);
+
+/** 2026-12-04, 2026.12.4, 2026년 12월 4일, 26.12.04, 12-04 10:30(올해) */
+export function toDate(s: string, now = new Date()): string | null {
+  let m = s.match(DATE);
+  if (m) return ymd(+m[1], +m[2], +m[3]);
+  m = s.match(DATE_SHORT);
+  if (m) return ymd(2000 + +m[1], +m[2], +m[3]);
+  m = s.match(DATE_MD_TIME);
+  if (m) return ymd(new Date(now.getTime() + 9 * 3600_000).getUTCFullYear(), +m[1], +m[2]);
+  return null;
 }
 
 /** 같은 글인지 비교하려고 페이지·검색 관련 주소 조각을 뺀다. */
@@ -46,25 +56,76 @@ function abs(href: string, base: string): string | null {
 
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 
-/** 게시판 목록. 행(tr 또는 li) 안에 글 링크와 날짜가 함께 있는 것을 글로 본다. */
-export function parseList(src: AgencySource, html: string, baseUrl: string): ListItem[] {
-  const $ = cheerio.load(html);
-  const rows = $(src.rowSelector ?? "table tbody tr, ul.board_list > li, .board_list li, .bbs_list li");
+const TITLE_NOISE = /\s*(에 대한 글내용 보기\.?|새로운글|새글|새창열림)\s*$/;
+
+function linkUrl(src: AgencySource, href: string, onclick: string, baseUrl: string): string | null {
+  const js = (href + " " + onclick).match(/doBbsContentView\('(\d+)'/);
+  if (js && src.viewTemplate) return src.viewTemplate.replace("{id}", js[1]);
+  return abs(href, baseUrl);
+}
+
+function listMokpo($: cheerio.CheerioAPI, baseUrl: string): ListItem[] {
+  return $("div.item").toArray().flatMap((it) => {
+    const a = $(it).find("a.item_cont[href]").first();
+    const h = $(it).find("h3").first();
+    const d = $(it).find("dd.date").first();
+    const url = abs(a.attr("href") ?? "", baseUrl);
+    const date = toDate(d.text());
+    if (!a.length || !h.length || !url || !date) return [];
+    return [{ title: clean(h.text().replace("새로운글", "")), url, date }];
+  });
+}
+
+function listEdu($: cheerio.CheerioAPI, baseUrl: string): ListItem[] {
   const out: ListItem[] = [];
   const seen = new Set<string>();
+  $("a[href*='articleView.html?idxno=']").each((_, a) => {
+    const url = abs($(a).attr("href") ?? "", baseUrl);
+    const title = clean($(a).text());
+    if (!url || seen.has(url) || title.length < 5) return;
+    let box = $(a);
+    let text = "";
+    let date: string | null = null;
+    for (let i = 0; i < 4; i++) {
+      box = box.parent();
+      if (!box.length) break;
+      text = clean(box.text());
+      if (text.length > 600) break;
+      date = toDate(text);
+      if (date) break;
+    }
+    if (!date) return;
+    seen.add(url);
+    const dept = text.slice(text.indexOf(title) + title.length).trim().split(/\s+/)[0] ?? "";
+    out.push({ title, url, date, dept });
+  });
+  return out;
+}
+
+/** 게시판 목록. 안쪽 행(tr·li) 중 글 링크와 날짜가 함께 있는 것을 글로 본다. */
+export function parseList(src: AgencySource, html: string, baseUrl: string): ListItem[] {
+  const $ = cheerio.load(html);
+  if (src.parser === "mokpo") return listMokpo($, baseUrl);
+  if (src.parser === "edu") return listEdu($, baseUrl);
+  const out: ListItem[] = [];
+  const seen = new Set<string>();
+  const rows = src.rowSelector ? $(src.rowSelector) : $("tr, li").filter((_, el) => $(el).find("tr, li").length === 0);
   rows.each((_, row) => {
     const $row = $(row);
-    const links = $row.find("a[href]").toArray().filter((a) => clean($(a).text()).length >= 4);
-    if (!links.length) return;
-    const a = links.sort((x, y) => clean($(y).text()).length - clean($(x).text()).length)[0];
-    const url = abs($(a).attr("href") ?? "", baseUrl);
-    if (!url) return;
-    const date = toDate($row.text().replace(clean($(a).text()), ""));
+    const text = clean($row.text());
+    if (text.length > 500) return;
+    const a = $row.find("a").toArray().find((x) => clean($(x).text()).length >= 4);
+    if (!a) return;
+    const linkText = clean($(a).text());
+    const date = toDate(text.replace(linkText, ""));
     if (!date) return;
+    const url = linkUrl(src, $(a).attr("href") ?? "", $(a).attr("onclick") ?? "", baseUrl);
+    if (!url) return;
     const key = normalizeUrl(url);
     if (seen.has(key)) return;
     seen.add(key);
-    out.push({ title: clean($(a).attr("title")?.replace(/ ?에 대한 글내용 보기\.?$/, "") || $(a).text()), url, date });
+    const title = clean(($(a).attr("title") || linkText).replace(TITLE_NOISE, "")).replace(/^\[(기타|공고|안내|공지사항)\]\s*/, "");
+    out.push({ title, url, date });
   });
   return out;
 }
@@ -106,7 +167,11 @@ function guessBody($: cheerio.CheerioAPI): Element | null {
   return best;
 }
 
-const FILE_HREF = /down|file|attach|atch/i;
+/** 여러 관공서 게시판에서 본문을 담는 칸 (전남포스트 수집기에서 확인) */
+const BODY_SELECTORS = [".board_cont", "td.content", ".text_viewbox", "table.boardview", ".b_cont_description", ".b_content", ".BD_table table", ".board_view table",
+  ".brdView .bbsCont", ".brdView", "#article-view-content-div", ".view_cont", ".bbs_view", ".board_view", ".view-content", ".viewCont", ".bd_view", ".tb_contents"];
+
+const FILE_HREF = /down|file|attach|atch|getFile|fileView/i;
 const FILE_NAME = /\.(hwp|hwpx|pdf|docx?|jpe?g|png|gif|zip|xlsx?)\b/i;
 
 export function parseDetail(src: AgencySource, html: string, pageUrl: string): Detail {
@@ -118,7 +183,11 @@ export function parseDetail(src: AgencySource, html: string, pageUrl: string): D
       if (!title && clean($(th).text()) === "제목") title = clean($(th).next("td").text()) || null;
     });
   }
-  const bodyEl = (src.bodySelector ? $(src.bodySelector).first().get(0) : null) ?? guessBody($);
+  if (!title) title = clean($("meta[property='og:title']").attr("content") ?? "") || clean(($("title").first().text() || "").split(/\s[<|>-]\s/)[0]) || null;
+  const known = [src.bodySelector, ...BODY_SELECTORS].filter((x): x is string => Boolean(x))
+    .map((sel) => $(sel).first().get(0))
+    .find((el) => el && clean($(el).text()).length > 40);
+  const bodyEl = known ?? guessBody($);
   const text = bodyEl ? textOf($, bodyEl) : "";
   const files: Detail["files"] = [];
   const seen = new Set<string>();

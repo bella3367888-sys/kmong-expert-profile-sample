@@ -105,3 +105,17 @@ describe("전용 수신 주소", () => {
     expect(await ok.json()).toEqual({ stored: "press" });
   });
 });
+
+describe("긴 한글 첨부 이름", () => {
+  it("파일 이름이 길어도 저장된다 (바이트 기준으로 줄임)", async () => {
+    const { savePressItem, getPressItem } = await import("@/lib/press/pressStore");
+    const long = "서해지방해양경찰청 보도자료 ".repeat(12) + ".hwp";
+    const id = savePressItem({ origin: "web", userId: null, agencyCode: "wrcg", region: "목포", title: "t", url: null, from: null, postedAt: null, bodyText: "b",
+      files: [{ name: long, data: Buffer.from("x") }], dedupeKey: "long-name" })!;
+    const f = getPressItem("any", id)!.files[0];
+    expect(f.name).toBe(long);
+    expect(Buffer.byteLength(path.basename(f.path))).toBeLessThanOrEqual(200);
+    expect(f.path.endsWith(".hwp")).toBe(true);
+    expect(fs.readFileSync(path.join(dir, f.path)).toString()).toBe("x");
+  });
+});
