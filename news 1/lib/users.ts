@@ -86,6 +86,19 @@ export async function createUser(input: SignupInput): Promise<User> {
   return getUser(id)!;
 }
 
+/** 혼자 쓰는 모드의 사용자. 없으면 비밀번호 없는 운영자 계정을 만든다 (비밀번호 로그인은 안 됨). */
+export function ensureSoloUser(): User {
+  const db = getDb();
+  const row = db.prepare("SELECT * FROM users ORDER BY created_at LIMIT 1").get() as Row | undefined;
+  if (row) return toUser(row);
+  const id = randomUUID();
+  db.prepare(
+    `INSERT INTO users (id, email, pw_hash, name, outlet, regions_json, phone, role, status, plan, inbox_token, created_at)
+     VALUES (?, 'me@local', '!', '기자', '', '[]', '', 'admin', 'active', 'paid', ?, ?)`,
+  ).run(id, newInboxToken(), new Date().toISOString());
+  return getUser(id)!;
+}
+
 export function getUser(id: string): User | null {
   const r = getDb().prepare("SELECT * FROM users WHERE id = ?").get(id) as Row | undefined;
   return r ? toUser(r) : null;

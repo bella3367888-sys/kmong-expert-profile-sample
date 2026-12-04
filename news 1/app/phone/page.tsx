@@ -19,6 +19,7 @@ export default function PhonePage() {
         </div>
       )}
       {p?.enabled && p.urls.length === 0 && <div className="card">이 PC가 와이파이·인터넷에 연결돼 있지 않은 것 같아요.</div>}
+      {p?.enabled && p.urls.length > 0 && <div><button onClick={() => { setP(null); api<Phone>("/api/phone").then(setP).catch((e) => setError((e as Error).message)); }}>새 QR 만들기</button></div>}
       {p?.urls.map((u) => (
         <div key={u.url} className="card stack phone-card">
           <div><b>{u.kind === "wifi" ? "같은 와이파이에서" : "밖에서 (Tailscale)"}</b></div>
@@ -30,7 +31,8 @@ export default function PhonePage() {
         <b>처음 한 번만</b>
         <ol className="steps">
           <li>핸드폰이 <b>PC와 같은 와이파이</b>에 연결돼 있어야 해요.</li>
-          <li>핸드폰 카메라로 위 QR 코드를 찍으면 로그인 화면이 열려요. PC에서 쓰던 이메일·비밀번호로 로그인해요.</li>
+          <li>핸드폰 카메라로 위 QR 코드를 찍으면 <b>로그인 없이 바로</b> 열려요. 한 번 연결하면 1년 동안 그대로 쓸 수 있어요.</li>
+          <li>QR 코드는 10분 동안 한 번만 쓸 수 있어요. 시간이 지났으면 위의 [새 QR 만들기]를 눌러요.</li>
           <li>PC에 &ldquo;Windows 보안 경고 — 방화벽&rdquo; 창이 뜨면 <b>개인 네트워크</b>에 체크하고 <b>허용</b>을 눌러요.</li>
           <li>핸드폰 브라우저 메뉴에서 <b>홈 화면에 추가</b>를 누르면 앱처럼 아이콘이 생겨요.</li>
         </ol>

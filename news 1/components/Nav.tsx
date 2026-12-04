@@ -39,7 +39,7 @@ export default function Nav() {
               <Link href="/agencies">출입처</Link>
             </>
           )}
-          {user && <button className="link-button" onClick={logout}>로그아웃</button>}
+          {user && me?.mode !== "solo" && <button className="link-button" onClick={logout}>로그아웃</button>}
         </div>
       </details>
     </nav>

@@ -22,9 +22,11 @@ export default function LoginPage() {
     }
   }
 
+  const pairExpired = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("pair") === "expired";
   return (
     <form className="card stack auth-card" onSubmit={submit}>
       <h1>로그인</h1>
+      <p className="banner small">{pairExpired ? "연결 QR이 만료됐거나 이미 쓴 코드예요. " : ""}핸드폰이라면 PC 화면의 <b>더보기 → 📱 핸드폰에서 쓰기</b>에서 QR을 찍으면 로그인 없이 열려요.</p>
       <label className="field"><span>이메일</span><input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
       <label className="field"><span>비밀번호</span><input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
       {error && <div className="error">{error}</div>}

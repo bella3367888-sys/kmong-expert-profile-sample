@@ -41,7 +41,13 @@ export function isAllowedRequest(req: Request): boolean {
   }
 }
 
-const PUBLIC_PREFIXES = ["/login", "/signup", "/api/auth/login", "/api/auth/signup", "/api/auth/logout", "/api/inbound", "/api/billing/webhook"];
+/** 이 PC(localhost)에서 온 요청인가. */
+export function isLocalHost(req: Request): boolean {
+  const host = req.headers.get("host") ?? new URL(req.url).host;
+  return LOCAL.includes(hostname(host));
+}
+
+const PUBLIC_PREFIXES = ["/pair", "/login", "/signup", "/api/auth/login", "/api/auth/signup", "/api/auth/logout", "/api/inbound", "/api/billing/webhook"];
 const PUBLIC_FILES = /^\/(manifest\.webmanifest|favicon\.ico|icon-\d+\.png|robots\.txt)$/;
 
 /** 세션 쿠키 없이 열 수 없는 경로인가. */

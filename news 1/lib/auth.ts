@@ -2,7 +2,9 @@ import { createHash, randomBytes } from "node:crypto";
 import { getDb } from "./db";
 import { ForbiddenError, TooManyError, UnauthorizedError } from "./httpErrors";
 import { verifyPassword } from "./password";
-import { getUser, passwordHashOf, type User } from "./users";
+import { isSolo } from "./mode";
+import { isLocalHost } from "./origin";
+import { ensureSoloUser, getUser, passwordHashOf, type User } from "./users";
 
 export { hashPassword, verifyPassword } from "./password";
 export { ForbiddenError, TooManyError, UnauthorizedError };
@@ -14,9 +16,9 @@ const FAILURE_WINDOW_MS = 15 * 60 * 1000;
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
-export function createSession(userId: string): string {
+export function createSession(userId: string, days = SESSION_DAYS): string {
   const token = randomBytes(32).toString("base64url");
-  const expires = new Date(Date.now() + SESSION_DAYS * 86400_000).toISOString();
+  const expires = new Date(Date.now() + days * 86400_000).toISOString();
   getDb().prepare("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)").run(sha256(token), userId, expires);
   return token;
 }
@@ -29,8 +31,30 @@ function isSecure(): boolean {
   return (process.env.APP_URL ?? "").startsWith("https://");
 }
 
-export function sessionCookie(token: string): string {
-  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${isSecure() ? "; Secure" : ""}`;
+export function sessionCookie(token: string, days = SESSION_DAYS): string {
+  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${days * 86400}${isSecure() ? "; Secure" : ""}`;
+}
+
+const PAIR_MINUTES = 10;
+export const PAIR_DAYS = 365;
+
+/** 핸드폰 연결용 1회용 코드 (10분 유효). PC 화면의 QR에 담는다. */
+export function createPairToken(userId: string): string {
+  const token = randomBytes(24).toString("base64url");
+  const expires = new Date(Date.now() + PAIR_MINUTES * 60_000).toISOString();
+  getDb().prepare("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)").run(`pair:${sha256(token)}`, JSON.stringify({ userId, expires }));
+  return token;
+}
+
+/** 연결 코드를 쓰고(한 번만) 사용자 id를 돌려준다. */
+export function consumePairToken(token: string): string | null {
+  const key = `pair:${sha256(token)}`;
+  const db = getDb();
+  const row = db.prepare("SELECT value FROM meta WHERE key = ?").get(key) as { value: string } | undefined;
+  db.prepare("DELETE FROM meta WHERE key = ?").run(key);
+  if (!row) return null;
+  const { userId, expires } = JSON.parse(row.value) as { userId: string; expires: string };
+  return expires >= new Date().toISOString() ? userId : null;
 }
 
 export function clearSessionCookie(): string {
@@ -48,11 +72,12 @@ export function tokenFromRequest(req: Request): string | null {
 
 export function userFromRequest(req: Request): User | null {
   const token = tokenFromRequest(req);
-  if (!token) return null;
+  // 혼자 쓰는 모드: 이 PC에서 연 화면은 로그인 없이 들어간다.
+  if (!token) return isSolo() && isLocalHost(req) ? ensureSoloUser() : null;
   const row = getDb().prepare("SELECT user_id, expires_at FROM sessions WHERE token_hash = ?").get(sha256(token)) as
     | { user_id: string; expires_at: string }
     | undefined;
-  if (!row || row.expires_at < new Date().toISOString()) return null;
+  if (!row || row.expires_at < new Date().toISOString()) return isSolo() && isLocalHost(req) ? ensureSoloUser() : null;
   return getUser(row.user_id);
 }
 
