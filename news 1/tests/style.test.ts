@@ -100,3 +100,20 @@ describe("내 문체", () => {
     expect(u.length).toBeLessThan(20 * 6100);
   });
 });
+
+describe("예전 기사 파일로 넣기", async () => {
+  const extractRoute = await import("@/app/api/style/extract/route");
+  it("txt·문서 파일에서 글을 뽑고, 못 읽은 파일은 이유를 알려 준다", async () => {
+    store.resetForTests();
+    const u = await makeUser("me@x.kr");
+    const form = new FormData();
+    form.append("files", new File([Buffer.from("목포시는 4일 겨울철 대책을 발표했다.")], "기사1.txt"));
+    form.append("files", new File([Buffer.from("not a pdf")], "깨진.pdf"));
+    const res = await extractRoute.POST(req("/x", { method: "POST", cookie: u.cookie, body: form }));
+    expect(res.status).toBe(200);
+    const out = await res.json();
+    expect(out[0]).toEqual({ fileName: "기사1.txt", text: "목포시는 4일 겨울철 대책을 발표했다." });
+    expect(out[1].fileName).toBe("깨진.pdf");
+    expect(out[1].error).toBeTruthy();
+  });
+});

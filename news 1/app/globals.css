@@ -180,3 +180,5 @@ button.danger { color: var(--bad); border-color: var(--bad); }
 .more[open] > summary { color: var(--text); }
 .more-menu { position: absolute; right: 0; top: 1.8em; z-index: 10; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 160px; box-shadow: 0 4px 16px rgba(0,0,0,.12); }
 @media (max-width: 640px) { .more-menu { right: auto; left: 0; } }
+.style-card { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; text-decoration: none; color: var(--text); }
+.style-card:hover { border-color: var(--accent); }

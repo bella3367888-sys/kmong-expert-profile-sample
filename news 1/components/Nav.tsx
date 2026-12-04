@@ -23,12 +23,12 @@ export default function Nav() {
       <Link href="/">보도자료</Link>
       <Link href="/digest">2시 모음</Link>
       <Link href="/critique">지적기사</Link>
+      <Link href="/style">내 문체</Link>
       <Link href="/articles">저장된 기사</Link>
       <details className="more">
         <summary>더보기</summary>
         <div className="more-menu">
           <Link href="/upload">파일 올리기</Link>
-          <Link href="/style">내 문체</Link>
           <Link href="/ad/new">홍보기사</Link>
           <Link href="/account">내 정보</Link>
           {admin && (

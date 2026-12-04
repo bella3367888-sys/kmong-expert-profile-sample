@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import PaidGate from "@/components/PaidGate";
+import StyleCard from "@/components/StyleCard";
 import { api, jsonInit } from "@/lib/client";
 import type { Article } from "@/lib/types";
 
@@ -49,6 +50,7 @@ function CritiqueSimple() {
   return (
     <div className="stack narrow">
       <h1>지적기사</h1>
+      <StyleCard />
       <form className="card stack" onSubmit={make}>
         <label className="field">
           <span>지자체나 출입처 이름</span>
