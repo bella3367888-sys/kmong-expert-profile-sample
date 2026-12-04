@@ -49,10 +49,13 @@ echo.
 echo  ==============================================
 echo   기사 작성 도우미가 켜졌어요.
 echo   브라우저 주소: http://127.0.0.1:3000
+echo   핸드폰: 더보기 - 핸드폰에서 쓰기 에서 QR 코드를 찍으세요.
 echo   이 창을 닫으면 프로그램이 꺼져요.
 echo  ==============================================
 echo.
-call npm start
+rem 핸드폰(같은 와이파이·Tailscale)에서도 열 수 있게 켠다. 다른 곳에서는 접속할 수 없다.
+set NW_ALLOW_LAN=1
+call npm run start:phone
 goto end
 
 :badnode

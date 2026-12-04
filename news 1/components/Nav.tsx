@@ -28,6 +28,7 @@ export default function Nav() {
       <details className="more">
         <summary>더보기</summary>
         <div className="more-menu">
+          <Link href="/phone">📱 핸드폰에서 쓰기</Link>
           <Link href="/upload">파일 올리기</Link>
           <Link href="/ad/new">홍보기사</Link>
           <Link href="/account">내 정보</Link>

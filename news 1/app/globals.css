@@ -182,3 +182,5 @@ button.danger { color: var(--bad); border-color: var(--bad); }
 @media (max-width: 640px) { .more-menu { right: auto; left: 0; } }
 .style-card { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; text-decoration: none; color: var(--text); }
 .style-card:hover { border-color: var(--accent); }
+.phone-card { align-items: center; text-align: center; }
+.qr svg { width: 180px; height: 180px; background: #fff; border-radius: 8px; }

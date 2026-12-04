@@ -9,7 +9,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:e2e": "vitest run -c vitest.e2e.config.ts",
-    "import-pc": "tsx --tsconfig tsconfig.json scripts/import-pc.ts"
+    "import-pc": "tsx --tsconfig tsconfig.json scripts/import-pc.ts",
+    "start:phone": "next start -H 0.0.0.0"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
@@ -23,6 +24,7 @@
     "mammoth": "^1.13.0",
     "next": "15.5.29",
     "pdf-parse": "^2.4.5",
+    "qrcode": "^1.5.4",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "zod": "^4.6.7"
@@ -32,6 +34,7 @@
     "@types/better-sqlite3": "^9.6.0",
     "@types/mailparser": "^3.9.0",
     "@types/node": "^22.20.7",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
