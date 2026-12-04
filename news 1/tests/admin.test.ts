@@ -112,3 +112,16 @@ describe("수집 상태 API", async () => {
     expect((await crawlRoute.POST(req("/x", { method: "POST", cookie: admin.cookie, json: { code: "nope", enabled: true } }))).status).toBe(400);
   });
 });
+
+describe("지금 모으기 (기다렸다가 결과)", async () => {
+  const crawlRoute = await import("@/app/api/admin/crawl/route");
+  it("wait이면 수집이 끝난 뒤 기관별 결과를 돌려준다", async () => {
+    store.resetForTests();
+    const admin = await makeUser("admin@x.kr");
+    const { setCrawlEnabled } = await import("@/lib/crawl/runner");
+    for (const c of ["muan", "shinan"]) setCrawlEnabled(c, false);
+    const res = await crawlRoute.POST(req("/x", { method: "POST", cookie: admin.cookie, json: { run: true, wait: true } }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ done: true, results: {} });
+  });
+});

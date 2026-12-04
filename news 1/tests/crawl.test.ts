@@ -129,3 +129,19 @@ describe("수집 실패를 놓치지 않는다 (검토 반영)", () => {
     expect(r.added).toBe(2);
   });
 });
+
+describe("실제 접속에 쓰는 요청 (검토 반영)", () => {
+  beforeEach(() => store.resetForTests());
+  it("요청 헤더는 실제 fetch가 받아들이는 글자(Latin-1)만 쓴다", async () => {
+    const seen: Headers[] = [];
+    const f = (async (url: string, init?: RequestInit) => {
+      const h = new Headers(init?.headers); // 실제 fetch처럼 한글이 있으면 여기서 오류
+      seen.push(h);
+      const html = url.includes("idx=") ? fx("muan_view.html") : url.includes("file_download") ? "PNG" : fx("muan_list.html");
+      return { ok: true, status: 200, headers: new Headers({ "content-type": "text/html; charset=utf-8" }), arrayBuffer: async () => new TextEncoder().encode(html).buffer };
+    }) as unknown as typeof fetch;
+    const r = await crawlOne(muan, f, { maxItems: 1, now: new Date("2026-12-03T00:00:00Z") });
+    expect(r.added).toBe(1);
+    expect(seen[0].get("user-agent")).toMatch(/Mozilla/);
+  });
+});

@@ -172,3 +172,4 @@ details > summary { cursor: pointer; }
 button.danger { color: var(--bad); border-color: var(--bad); }
 .digest-link { display: block; text-decoration: none; color: var(--text); font-weight: 600; }
 .digest-link:hover { border-color: var(--accent); }
+.crawl-error { word-break: break-all; max-width: 420px; }

@@ -7,7 +7,8 @@ export const runtime = "nodejs";
 export async function GET(req: Request) {
   return handle(async () => {
     const user = requireUser(req);
-    const regions = (new URL(req.url).searchParams.get("regions") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-    return buildDigest(user.id, regions);
+    const q = new URL(req.url).searchParams;
+    const regions = (q.get("regions") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+    return buildDigest(user.id, regions, new Date(), q.get("date") ?? undefined);
   });
 }

@@ -42,3 +42,13 @@ describe("오후 2시 보도자료 모음", () => {
     expect(mokpo.groups.flatMap((g: { items: { title: string }[] }) => g.items.map((i) => i.title)).sort()).toEqual(["내 메일", "목포 A", "목포 B"].sort());
   });
 });
+
+describe("날짜를 골라 보는 모음", () => {
+  it("날짜를 주면 그날 오후 2시까지의 24시간", () => {
+    expect(digestWindow(kst("2026-12-04T09:00:00"), "2026-12-03")).toEqual({ from: kst("2026-12-02T14:00:00").toISOString(), to: kst("2026-12-03T14:00:00").toISOString(), ready: true });
+  });
+  it("오늘 날짜인데 아직 2시 전이면 지금까지 모인 것을 보여 주고 ready false", () => {
+    const w = digestWindow(kst("2026-12-04T09:00:00"), "2026-12-04");
+    expect(w).toEqual({ from: kst("2026-12-03T14:00:00").toISOString(), to: kst("2026-12-04T09:00:00").toISOString(), ready: false });
+  });
+});

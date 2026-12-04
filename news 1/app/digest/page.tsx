@@ -9,11 +9,11 @@ import { REGIONS } from "@/lib/regions";
 import type { Article, Length } from "@/lib/types";
 import { useMe } from "@/lib/useMe";
 
-type Digest = { window: { from: string; to: string }; groups: DigestGroup[]; total: number };
+type Digest = { window: { from: string; to: string; ready: boolean }; groups: DigestGroup[]; total: number };
 
-function label(iso: string) {
-  const d = new Date(iso);
-  return `${d.getMonth() + 1}월 ${d.getDate()}일 오후 2시`;
+/** 한국 시간 기준 n일 전 날짜 (YYYY-MM-DD) */
+function kstDate(daysAgo: number): string {
+  return new Date(Date.now() + 9 * 3600_000 - daysAgo * 86400_000).toISOString().slice(0, 10);
 }
 
 export default function DigestPage() {
@@ -26,6 +26,8 @@ export default function DigestPage() {
   const [length, setLength] = useState<Length>("normal");
   const [progress, setProgress] = useState("");
   const [failures, setFailures] = useState<Record<string, string>>({});
+  const [date, setDate] = useState<string>(kstDate(0));
+  const [collecting, setCollecting] = useState("");
 
   useEffect(() => {
     if (me && regions === null) setRegions(me.user.regions);
@@ -35,11 +37,27 @@ export default function DigestPage() {
     if (regions === null) return;
     setError("");
     try {
-      setData(await api<Digest>(`/api/press/digest?regions=${encodeURIComponent(regions.join(","))}`));
+      setData(await api<Digest>(`/api/press/digest?date=${date}&regions=${encodeURIComponent(regions.join(","))}`));
     } catch (e) {
       setError((e as Error).message);
     }
-  }, [regions]);
+  }, [regions, date]);
+
+  async function collectNow() {
+    setCollecting("기관 홈페이지에서 보도자료를 모으고 있어요… (기관 수에 따라 1~5분)");
+    setError("");
+    try {
+      const r = await api<{ results: Record<string, { ok: boolean; added?: number; error?: string }> }>("/api/admin/crawl", jsonInit("POST", { run: true, wait: true }));
+      const vals = Object.values(r.results);
+      const added = vals.reduce((n, v) => n + (v.added ?? 0), 0);
+      const failed = vals.filter((v) => !v.ok).length;
+      setCollecting(`새 보도자료 ${added}건을 모았어요.${failed ? ` 실패한 기관 ${failed}곳은 운영자 → 보도자료 수집에서 확인해 주세요.` : ""}`);
+      await load();
+    } catch (e) {
+      setCollecting("");
+      setError((e as Error).message);
+    }
+  }
   useEffect(() => {
     load();
   }, [load]);
@@ -75,10 +93,19 @@ export default function DigestPage() {
   return (
     <div className="stack">
       <div className="row">
-        <h1 style={{ margin: 0 }}>{data ? `${label(data.window.to)} 보도자료 모음` : "오후 2시 보도자료 모음"}</h1>
+        <h1 style={{ margin: 0 }}>{`${Number(date.slice(5, 7))}월 ${Number(date.slice(8, 10))}일 오후 2시 보도자료 모음`}</h1>
         <span className="spacer" />
-        {data && <span className="small muted">{fmtTime(data.window.from)} ~ {fmtTime(data.window.to)} · {data.total}건</span>}
+        {data && <span className="small muted">{fmtTime(data.window.from)} ~ {fmtTime(data.window.to)} · {data.total}건{!data.window.ready && " (2시 전 — 지금까지 모인 것)"}</span>}
       </div>
+      <div className="row">
+        {[0, 1, 2].map((d) => (
+          <button key={d} className={date === kstDate(d) ? "primary" : ""} onClick={() => setDate(kstDate(d))}>{d === 0 ? "오늘" : d === 1 ? "어제" : "그저께"}</button>
+        ))}
+        <input type="date" value={date} max={kstDate(0)} onChange={(e) => e.target.value && setDate(e.target.value)} style={{ width: "auto" }} aria-label="날짜" />
+        <span className="spacer" />
+        {me?.user.role === "admin" && <button onClick={collectNow} disabled={Boolean(collecting) && collecting.endsWith("분)")}>지금 모으기</button>}
+      </div>
+      {collecting && <p className="small muted">{collecting}</p>}
       <p className="muted small">매일 오후 2시에 새 보도자료를 한 번 더 모아서, 전날 2시부터 그날 2시까지 들어온 보도자료를 기관별로 묶어 보여 줘요.</p>
 
       <div className="card row" aria-label="지역">

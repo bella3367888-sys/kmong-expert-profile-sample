@@ -58,7 +58,8 @@ export default function AdminCrawlPage() {
                   {!r.verified && <div className="muted small">{r.note}</div>}
                 </td>
                 <td>
-                  {!r.enabled ? <span className="muted">꺼짐</span> : r.failSince ? <span className="bad-text" title={r.lastError ?? ""}>실패 {failDays(r.failSince)}일째</span> : <span className="ok-text">정상</span>}
+                  {!r.enabled ? <span className="muted">꺼짐</span> : r.failSince ? <span className="bad-text">실패 {failDays(r.failSince)}일째</span> : r.lastOkAt ? <span className="ok-text">정상</span> : <span className="muted">아직 안 모음</span>}
+                  {r.enabled && r.lastError && <div className="small bad-text crawl-error">{r.lastError}</div>}
                 </td>
                 <td className="small">{r.lastOkAt ? fmtTime(r.lastOkAt) : "-"}</td>
                 <td className="row">

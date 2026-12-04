@@ -4,6 +4,7 @@ import { crawlAll, crawlStatus, setCrawlEnabled } from "@/lib/crawl/runner";
 import { BadRequestError, handle } from "@/lib/errors";
 
 export const runtime = "nodejs";
+export const maxDuration = 600;
 
 export async function GET(req: Request) {
   return handle(async () => {
@@ -16,8 +17,12 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   return handle(async () => {
     requireAdmin(req);
-    const body = (await req.json().catch(() => ({}))) as { code?: string; enabled?: boolean; run?: boolean };
+    const body = (await req.json().catch(() => ({}))) as { code?: string; enabled?: boolean; run?: boolean; wait?: boolean };
     if (body.code && !sourceByCode(body.code)) throw new BadRequestError("모르는 기관 코드예요.");
+    if (body.run && body.wait) {
+      const results = await crawlAll(fetch, body.code ? { codes: [body.code] } : {});
+      return { done: true, results };
+    }
     if (body.run) {
       void crawlAll(fetch, body.code ? { codes: [body.code] } : {}).catch(() => {});
       return { started: true };

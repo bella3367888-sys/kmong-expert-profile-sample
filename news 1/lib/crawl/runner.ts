@@ -6,7 +6,8 @@ import { AGENCY_SOURCES, type AgencySource } from "./agencies";
 
 type Fetcher = typeof fetch;
 
-const UA = "Mozilla/5.0 (compatible; NewsHelperBot/1.0; +보도자료 수집)";
+// 헤더에는 한글 등 Latin-1 밖의 글자를 쓰면 fetch가 요청 전에 실패한다.
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 NewsHelper/1.0";
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_FILES = 10;
 

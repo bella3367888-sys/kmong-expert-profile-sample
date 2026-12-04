@@ -256,7 +256,8 @@ describe("화면", () => {
     const page = await browser.newPage();
     await mockApi(page, { role: "member" });
     await page.goto(BASE + "/digest");
-    await page.getByRole("heading", { name: /12월 3일 오후 2시 보도자료 모음/ }).waitFor();
+    await page.getByRole("heading", { name: /오후 2시 보도자료 모음/ }).waitFor();
+    await page.getByRole("button", { name: "어제" }).click();
     await page.getByRole("heading", { name: /무안군청/ }).waitFor();
     await page.getByRole("checkbox", { name: "[보도자료] 수협 위판액" }).check();
     await page.getByRole("button", { name: "선택한 보도자료로 기사 초안 만들기" }).click();
