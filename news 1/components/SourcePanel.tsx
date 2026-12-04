@@ -24,6 +24,7 @@ export default function SourcePanel({ sources, activeIds, activeText }: { source
               <span className="chip">{ORIGIN[s.origin]}</span>
               {s.date && <span className="muted">{s.date}</span>}
               {s.truncated && <span className="chip">앞부분만 사용</span>}
+              {s.url && <a href={s.url} target="_blank" rel="noreferrer">원문 열기 ↗</a>}
             </div>
             <pre>
               {(active ? splitHighlights(s.text, patterns) : [{ text: s.text, hit: false }]).map((p, i) =>

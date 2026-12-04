@@ -10,6 +10,8 @@ export interface Source {
   date: string | null;
   text: string;
   truncated: boolean;
+  /** 원문 주소 (기관 홈페이지 글, 지적기사의 공식 기록) */
+  url?: string;
 }
 
 export interface Photo {

@@ -33,13 +33,13 @@ describe("draftToText", () => {
     expect(t).toContain("위판액이 1,234억원을 기록했다.");
     expect(t).toContain("홍길동 기자");
     expect(t).not.toContain("[1]");
-    expect(t).not.toContain("출처 목록");
+    expect(t).not.toContain("근거\n");
   });
 
   it("검토용은 출처 번호·출처 목록·확인 사항 포함", () => {
     const t = draftToText(article, { withMarks: true, byline: "홍길동" });
     expect(t).toContain("[1]");
-    expect(t).toContain("출처 목록");
+    expect(t).toContain("근거\n");
     expect(t).toContain("수협.hwp");
     expect(t).toContain("⚠");
     expect(t).toContain("증가율 확인");

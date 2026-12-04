@@ -48,6 +48,18 @@ export default function PressHome({ me }: { me: Me }) {
       return n;
     });
 
+  async function makeOne(id: string) {
+    setProgress("기사로 바꾸는 중… (1~2분)");
+    setFailures({});
+    try {
+      const a = await api<Article>("/api/articles", jsonInit("POST", { from: "press", pressId: id, length }));
+      router.push(`/articles/${a.id}`);
+    } catch (e) {
+      setFailures({ [id]: (e as Error).message });
+      setProgress("");
+    }
+  }
+
   async function createAll() {
     const ids = [...selected];
     const ok: { id: string; title: string }[] = [];
@@ -124,6 +136,8 @@ export default function PressHome({ me }: { me: Me }) {
                 <input type="checkbox" id={`p-${it.id}`} checked={selected.has(it.id)} onChange={() => toggle(it.id)} aria-label={it.title} />
                 <label htmlFor={`p-${it.id}`} className="inbox-subject">{it.title}</label>
                 {it.doneArticleId && <Link href={`/articles/${it.doneArticleId}`} className="chip done">작성됨</Link>}
+                <span className="spacer" />
+                <button className="primary small-btn" disabled={Boolean(progress)} onClick={() => makeOne(it.id)}>내 기사로</button>
               </div>
               <div className="small muted press-snippet">{it.snippet}</div>
               <div className="row small">

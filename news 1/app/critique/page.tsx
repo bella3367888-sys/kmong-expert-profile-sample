@@ -1,31 +1,31 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import LengthPicker from "@/components/LengthPicker";
 import PaidGate from "@/components/PaidGate";
 import { api, jsonInit } from "@/lib/client";
-import type { Issue } from "@/lib/critique/issues";
-import type { Article, Length, Source } from "@/lib/types";
+import type { Article } from "@/lib/types";
 
-type SearchResult = { sessionId: string; sources: Source[]; issues: Issue[] };
+type AutoResult = { article: Article; otherIssues: { title: string; summary: string }[]; sessionId: string };
 
-function CritiqueFlow() {
+const EXAMPLES = ["목포수협", "신안군", "목포시", "무안군", "목포해양경찰서"];
+
+function CritiqueSimple() {
   const router = useRouter();
-  const [form, setForm] = useState({ agency: "", keywords: "", days: 30, tips: "", urls: "" });
-  const [result, setResult] = useState<SearchResult | null>(null);
-  const [pick, setPick] = useState<number | null>(null);
-  const [length, setLength] = useState<Length>("normal");
+  const [target, setTarget] = useState("");
+  const [keywords, setKeywords] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [result, setResult] = useState<AutoResult | null>(null);
 
-  async function search(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy("자료를 모으고 사안을 찾는 중… (1~2분)");
+  async function make(e?: React.FormEvent) {
+    e?.preventDefault();
+    if (!target.trim()) return;
+    setBusy("의회 회의록·감사 결과·재정 공시·조합 공시·국감 자료를 찾고 초안을 쓰는 중이에요… (2~5분)");
     setError("");
     setResult(null);
-    setPick(null);
     try {
-      setResult(await api<SearchResult>("/api/critique/search", jsonInit("POST", { ...form, urls: form.urls.split(/\s+/).filter(Boolean) })));
+      setResult(await api<AutoResult>("/api/critique/auto", jsonInit("POST", { target, keywords })));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -33,12 +33,12 @@ function CritiqueFlow() {
     }
   }
 
-  async function draft() {
-    if (!result || pick == null) return;
-    setBusy("초안을 쓰고 원문과 대조하는 중… (1~2분)");
+  async function other(i: number) {
+    if (!result) return;
+    setBusy("이 사안으로 초안을 쓰는 중이에요… (1~2분)");
     setError("");
     try {
-      const a = await api<Article>("/api/critique/draft", jsonInit("POST", { sessionId: result.sessionId, issueIndex: pick, length }));
+      const a = await api<Article>("/api/critique/draft", jsonInit("POST", { sessionId: result.sessionId, issueIndex: i + 1, length: "normal" }));
       router.push(`/articles/${a.id}`);
     } catch (err) {
       setError((err as Error).message);
@@ -47,56 +47,45 @@ function CritiqueFlow() {
   }
 
   return (
-    <div className="stack">
+    <div className="stack narrow">
       <h1>지적기사</h1>
-      <p className="muted small">기관 이름과 키워드를 넣으면 뉴스·블로그·카페 글과 기관 보도자료, 제보를 모아 지적할 만한 사안을 찾아요. 사안은 기자님이 고르고, 판단도 기자님이 해요.</p>
-
-      <form className="card stack" onSubmit={search}>
-        <h2>1. 무엇을 찾을까요</h2>
-        <div className="row">
-          <label className="field grow"><span>기관</span><input type="text" value={form.agency} onChange={(e) => setForm({ ...form, agency: e.target.value })} placeholder="예: 목포시, 목포소방서" required /></label>
-          <label className="field grow"><span>키워드</span><input type="text" value={form.keywords} onChange={(e) => setForm({ ...form, keywords: e.target.value })} placeholder="예: 버스정류장 온열의자" /></label>
-          <label className="field">
-            <span>기간</span>
-            <select value={form.days} onChange={(e) => setForm({ ...form, days: Number(e.target.value) })}>
-              {[7, 30, 90, 180, 365].map((d) => <option key={d} value={d}>최근 {d}일</option>)}
-            </select>
-          </label>
+      <form className="card stack" onSubmit={make}>
+        <label className="field">
+          <span>지자체나 출입처 이름</span>
+          <input type="text" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="예: 목포수협" autoFocus />
+        </label>
+        <div className="row small">
+          {EXAMPLES.map((x) => <button type="button" key={x} className="chip-button" onClick={() => setTarget(x)}>{x}</button>)}
         </div>
-        <label className="field"><span>제보·메모 (선택)</span><textarea rows={3} value={form.tips} onChange={(e) => setForm({ ...form, tips: e.target.value })} placeholder="시민 제보나 취재 메모를 적어 주세요. 연락처는 자동으로 가려져요." /></label>
-        <label className="field"><span>참고 주소 (선택, 띄어쓰기로 구분)</span><input type="text" value={form.urls} onChange={(e) => setForm({ ...form, urls: e.target.value })} /></label>
-        <div><button className="primary" disabled={Boolean(busy)}>자료 찾기</button></div>
+        <label className="field">
+          <span>키워드 (선택)</span>
+          <input type="text" value={keywords} onChange={(e) => setKeywords(e.target.value)} placeholder="예: 대출, 연도교 분담금" />
+        </label>
+        <div><button className="primary" disabled={!target.trim() || Boolean(busy)}>지적기사 만들기</button></div>
+        <p className="muted small">언론 기사는 쓰지 않고 공식 기록(의회·감사·재정 공시·조합 경영·제재 공시·국감·계약 정보)에서만 근거를 찾아요. 초안 끝에는 반론 질문이 붙고, 반론 취재 전에는 출고하지 마세요.</p>
       </form>
 
-      {busy && <p className="muted small">{busy}</p>}
+      {busy && <div className="card muted">{busy}</div>}
       {error && <div className="error">{error}</div>}
 
       {result && (
-        <section className="card stack">
-          <h2>2. 사안 고르기</h2>
-          {result.issues.length === 0 && <p className="muted">근거가 2건 이상인 사안을 찾지 못했어요. 키워드를 바꾸거나 기간을 늘려 보세요.</p>}
-          {result.issues.map((it, i) => (
-            <label key={i} className={`issue${pick === i ? " on" : ""}`}>
-              <input type="radio" name="issue" checked={pick === i} onChange={() => setPick(i)} />
-              <div>
-                <div className="inbox-subject">{it.title}</div>
-                <div className="small">{it.summary}</div>
-                <div className="small muted">근거 {it.sourceIds.length}건 · {it.kinds.join(", ")}{it.latest && ` · 최근 ${it.latest}`}</div>
-              </div>
-            </label>
-          ))}
-          <details>
-            <summary className="small">모은 자료 {result.sources.length}건 보기</summary>
-            <ol className="small">{result.sources.map((s) => <li key={s.id}>{s.label}{s.date && ` (${s.date})`}</li>)}</ol>
-          </details>
-          {result.issues.length > 0 && (
-            <div className="row">
-              <LengthPicker value={length} onChange={setLength} />
-              <span className="spacer" />
-              <button className="primary" disabled={pick == null || Boolean(busy)} onClick={draft}>3. 이 사안으로 초안 쓰기</button>
-            </div>
+        <div className="card stack">
+          <div className="small muted">초안을 만들었어요</div>
+          <div className="headline-text">{result.article.draft?.headline}</div>
+          <div className="small">근거 기록 {result.article.sources.length}건 · 반론 질문 {result.article.draft?.agencyQuestions?.length ?? 0}개</div>
+          <div><Link className="button primary" href={`/articles/${result.article.id}`}>초안 열기 (원문 대조·편집)</Link></div>
+          {result.otherIssues.length > 0 && (
+            <>
+              <div className="small muted" style={{ marginTop: 8 }}>다른 사안도 찾았어요</div>
+              {result.otherIssues.map((it, i) => (
+                <div key={i} className="row admin-row">
+                  <div className="grow"><b>{it.title}</b><div className="small muted">{it.summary}</div></div>
+                  <button onClick={() => other(i)} disabled={Boolean(busy)}>이 사안으로 쓰기</button>
+                </div>
+              ))}
+            </>
           )}
-        </section>
+        </div>
       )}
     </div>
   );
@@ -105,7 +94,7 @@ function CritiqueFlow() {
 export default function CritiquePage() {
   return (
     <PaidGate feature="critique">
-      <CritiqueFlow />
+      <CritiqueSimple />
     </PaidGate>
   );
 }

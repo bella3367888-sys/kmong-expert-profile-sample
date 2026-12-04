@@ -22,12 +22,13 @@ export function formatArticleText(a: Article, opts: { withMarks: boolean; byline
   const d = a.draft;
   if (!d) return "";
   const lines: string[] = [titleLine(a)];
-  if (d.subhead.trim()) lines.push(`- ${maskPII(d.subhead)}`);
+  for (const sub of d.subhead.split("\n").map((x) => x.trim()).filter(Boolean)) lines.push(`- ${maskPII(sub)}`);
   lines.push("", sentenceText(d.lead, opts.withMarks), d.body.map((s) => sentenceText(s, opts.withMarks)).join(" "));
   if (opts.byline.trim()) lines.push("", `${opts.byline.trim()} 기자`);
   if (opts.withMarks) {
     if (d.checkItems.length) lines.push("", "확인 필요", ...d.checkItems.map((c) => `- ${maskPII(c)}`));
-    lines.push("", "출처 목록", ...a.sources.map((s) => `[${s.id}] ${s.label}${s.date ? ` (${s.date})` : ""}`));
+    if (d.agencyQuestions?.length) lines.push("", "반론 질문 (출고 전 전화 확인 필수)", ...d.agencyQuestions.map((q, i) => `${i + 1}. ${maskPII(q)}`));
+    lines.push("", "근거", ...a.sources.map((s) => `[${s.id}] ${s.label}${s.date ? ` (${s.date})` : ""}${s.url ? ` ${s.url}` : ""}`));
   }
   return lines.join("\n");
 }

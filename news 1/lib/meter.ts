@@ -8,6 +8,7 @@ export interface TokenUsage {
   output_tokens: number;
   cache_read_input_tokens?: number | null;
   cache_creation_input_tokens?: number | null;
+  server_tool_use?: { web_search_requests?: number | null } | null;
 }
 
 /** USD / 1M 토큰 (입력, 출력). 캐시 읽기는 입력의 0.1배, 캐시 쓰기는 1.25배. */
@@ -22,7 +23,8 @@ export function costUsd(model: string, u: TokenUsage): number {
   const [inP, outP] = PRICE[model] ?? FALLBACK_PRICE;
   const cacheRead = u.cache_read_input_tokens ?? 0;
   const cacheWrite = u.cache_creation_input_tokens ?? 0;
-  return (u.input_tokens * inP + cacheRead * inP * 0.1 + cacheWrite * inP * 1.25 + u.output_tokens * outP) / 1_000_000;
+  const searches = u.server_tool_use?.web_search_requests ?? 0; // 웹 검색 1천 회당 10달러
+  return (u.input_tokens * inP + cacheRead * inP * 0.1 + cacheWrite * inP * 1.25 + u.output_tokens * outP) / 1_000_000 + searches * 0.01;
 }
 
 const store = new AsyncLocalStorage<{ userId: string; kind: UsageKind }>();

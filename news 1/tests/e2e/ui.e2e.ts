@@ -69,7 +69,8 @@ async function mockApi(page: Page, opts: { configured?: typeof configured; role?
         { name: "목포수협", region: null, items: [{ id: "pr2", origin: "mail", title: "[보도자료] 수협 위판액", region: null, postedAt: "2026-12-02T05:00:00.000Z", snippet: "위판", doneArticleId: null }] }] });
     if (p === "/api/critique/search") return ok({ sessionId: "s1", sources: [{ id: 1, label: "[뉴스] 정류장 의자 고장", origin: "web", date: "2026-12-01", text: "t", truncated: false }, { id: 2, label: "[제보] 기자가 입력한 제보", origin: "paste", date: null, text: "t", truncated: false }],
       issues: [{ title: "정류장 온열의자 고장 잇따라", summary: "설치 1년 만에 고장", sourceIds: [1, 2], kinds: ["뉴스", "제보"], latest: "2026-12-01" }] });
-    if (p === "/api/critique/draft") return ok({ ...article, id: "cr-1", kind: "critique" });
+    if (p === "/api/critique/draft") return ok({ ...article, id: "cr-2", kind: "critique" });
+    if (p === "/api/critique/auto") return ok({ article: { ...article, id: "cr-1", kind: "critique", draft: { ...article.draft, agencyQuestions: ["경위는?"] } }, otherIssues: [{ title: "두 번째 사안", summary: "요약" }], sessionId: "s1" });
     if (p === "/api/ad" && m === "POST") return ok({ ...article, id: "ad-1", kind: "ad", label: "[광고]" });
     if (p === "/api/admin/backup") return ok({ lastOkAt: "2026-12-02T18:00:00Z", lastError: null });
     if (p === "/api/plans") return ok({ free_daily_press: 5, style_trials: 3, paid_monthly_press: 300, paid_monthly_ad: 60, paid_monthly_critique: 30, price_text: "월 2만원으로 모든 기능", contact_text: "운영자 010-0000-0000", price_krw: 0, canPay: false });
@@ -116,6 +117,7 @@ describe("가입과 승인 (실제 서버)", () => {
     };
     await fill("first@x.kr");
     await page.waitForURL(BASE + "/");
+    await page.getByText("더보기").click();
     await page.getByRole("link", { name: "운영자" }).waitFor();
     await page.getByRole("button", { name: "로그아웃" }).click();
     await page.waitForURL("**/login");
@@ -156,8 +158,7 @@ describe("화면", () => {
     await page.getByText(/오늘 남은 기사/).waitFor();
     await page.getByText(/기타 메일 1통/).click();
     await expect(page.getByRole("link", { name: "https://mail.naver.com/confirm" }).count()).resolves.toBe(1);
-    await page.getByRole("checkbox", { name: "무안군, 한랭질환 예방 나서" }).check();
-    await page.getByRole("button", { name: "선택한 보도자료로 기사 초안 만들기" }).click();
+    await page.getByRole("button", { name: "내 기사로" }).first().click();
     await page.waitForURL("**/articles/art-1");
     await page.close();
   });
@@ -237,17 +238,15 @@ describe("화면", () => {
     await page.close();
   });
 
-  it("유료 회원: 지적기사 — 자료 찾기, 사안 고르기, 초안", async () => {
+  it("지적기사: 이름만 넣으면 초안과 다른 사안이 나온다", async () => {
     const page = await browser.newPage();
     await mockApi(page, { role: "member", plan: "paid" });
     await page.goto(BASE + "/critique");
-    await page.getByLabel("기관").fill("목포시");
-    await page.getByLabel("키워드").fill("온열의자");
-    await page.getByRole("button", { name: "자료 찾기" }).click();
-    await page.getByText("정류장 온열의자 고장 잇따라").waitFor();
-    await page.getByText(/근거 2건 · 뉴스, 제보/).waitFor();
-    await page.getByRole("radio").check();
-    await page.getByRole("button", { name: "3. 이 사안으로 초안 쓰기" }).click();
+    await page.getByLabel("지자체나 출입처 이름").fill("목포수협");
+    await page.getByRole("button", { name: "지적기사 만들기" }).click();
+    await page.getByText("근거 기록 2건 · 반론 질문 1개").waitFor();
+    await page.getByText("두 번째 사안").waitFor();
+    await page.getByRole("link", { name: /초안 열기/ }).click();
     await page.waitForURL("**/articles/cr-1");
     await page.close();
   });
@@ -271,7 +270,7 @@ describe("화면", () => {
     await page.goto(BASE + "/articles");
     await page.getByRole("link", { name: "저장된 기사" }).waitFor();
     await expect(page.getByRole("link", { name: "운영자" }).count()).resolves.toBe(0);
-    await expect(page.getByRole("link", { name: "설정" }).count()).resolves.toBe(0);
+    await expect(page.getByRole("link", { name: /설정/ }).count()).resolves.toBe(0);
     await page.close();
   });
 

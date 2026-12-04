@@ -70,6 +70,17 @@ export default function DigestPage() {
     return n;
   });
 
+  async function makeOne(id: string) {
+    setProgress("기사로 바꾸는 중… (1~2분)");
+    try {
+      const a = await api<Article>("/api/articles", jsonInit("POST", { from: "press", pressId: id, length }));
+      router.push(`/articles/${a.id}`);
+    } catch (e) {
+      setFailures({ [id]: (e as Error).message });
+      setProgress("");
+    }
+  }
+
   async function createAll() {
     const ids = [...selected];
     const ok: string[] = [];
@@ -129,6 +140,7 @@ export default function DigestPage() {
                 {it.doneArticleId && <Link href={`/articles/${it.doneArticleId}`} className="chip done">작성됨</Link>}
                 <span className="spacer" />
                 <span className="small muted">{fmtTime(it.postedAt)}</span>
+                <button className="primary small-btn" disabled={Boolean(progress)} onClick={() => makeOne(it.id)}>내 기사로</button>
               </div>
               <div className="small muted press-snippet">{it.snippet}</div>
               {failures[it.id] && <div className="error small">{failures[it.id]}</div>}
