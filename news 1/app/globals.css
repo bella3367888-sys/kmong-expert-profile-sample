@@ -170,3 +170,5 @@ details > summary { cursor: pointer; }
 .issue { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; cursor: pointer; }
 .issue.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
 button.danger { color: var(--bad); border-color: var(--bad); }
+.digest-link { display: block; text-decoration: none; color: var(--text); font-weight: 600; }
+.digest-link:hover { border-color: var(--accent); }

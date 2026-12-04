@@ -37,7 +37,7 @@ export default function AdminCrawlPage() {
       <AdminTabs current="crawl" />
       <div className="card row">
         <div>
-          매일 7·10·13·16·19시에 켜 둔 기관의 홈페이지 보도자료를 모아요.
+          매일 7·10·13·14·16·19시에 켜 둔 기관의 홈페이지 보도자료를 모아요. 오후 2시 수집분은 &ldquo;2시 모음&rdquo;으로 묶여요.
           {failing.length > 0 && <b className="bad-text"> 수집 실패 {failing.length}곳</b>}
         </div>
         <div className="spacer" />

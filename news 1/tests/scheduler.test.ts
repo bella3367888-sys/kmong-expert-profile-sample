@@ -20,3 +20,11 @@ describe("정해진 시각 작업", () => {
     expect(dueJobs(at("2026-12-03T09:10:00"), { billing: "2026-12-03T09" })).toEqual([]);
   });
 });
+
+describe("오후 2시 모음", () => {
+  it("2시 정각에 수집해서 모음을 준비한다", () => {
+    expect(dueJobs(at("2026-12-03T13:59:00"), { crawl: "2026-12-03T13" })).toEqual([]);
+    expect(dueJobs(at("2026-12-03T14:00:00"), { crawl: "2026-12-03T13" })).toEqual(["crawl"]);
+    expect(dueJobs(at("2026-12-03T14:00:00"), { crawl: "2026-12-03T14" })).toEqual([]);
+  });
+});

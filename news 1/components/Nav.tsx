@@ -19,6 +19,7 @@ export default function Nav() {
   return (
     <nav className="nav" aria-label="주 메뉴">
       <Link href="/">보도자료</Link>
+      <Link href="/digest">2시 모음</Link>
       <Link href="/upload">파일 올리기</Link>
       <Link href="/articles">저장된 기사</Link>
       <Link href="/style">내 문체</Link>

@@ -81,6 +81,8 @@ export default function PressHome({ me }: { me: Me }) {
         {data && me.mode !== "solo" && <UsageBadge usage={data.usage} />}
       </div>
 
+      <Link href="/digest" className="card digest-link">📋 오후 2시 보도자료 모음 보기 <span className="muted small">— 전날 2시부터 그날 2시까지 기관별로 묶어 봐요</span></Link>
+
       <div className="card stack">
         <div className="row" aria-label="지역">
           {REGIONS.map((r) => (

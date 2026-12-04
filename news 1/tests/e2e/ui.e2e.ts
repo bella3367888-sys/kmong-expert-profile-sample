@@ -64,6 +64,9 @@ async function mockApi(page: Page, opts: { configured?: typeof configured; role?
     if (p === "/api/settings") return ok(settings(opts.configured));
     if (p === "/api/inbox") return ok(inbox);
     if (p === "/api/press") return ok(press);
+    if (p === "/api/press/digest") return ok({ window: { from: "2026-12-02T05:00:00.000Z", to: "2026-12-03T05:00:00.000Z" }, total: 2,
+      groups: [{ name: "무안군청", region: "무안", items: [{ id: "pr1", origin: "web", title: "무안군, 한랭질환 예방 나서", region: "무안", postedAt: "2026-12-02T06:00:00.000Z", snippet: "겨울철", doneArticleId: null }] },
+        { name: "목포수협", region: null, items: [{ id: "pr2", origin: "mail", title: "[보도자료] 수협 위판액", region: null, postedAt: "2026-12-02T05:00:00.000Z", snippet: "위판", doneArticleId: null }] }] });
     if (p === "/api/critique/search") return ok({ sessionId: "s1", sources: [{ id: 1, label: "[뉴스] 정류장 의자 고장", origin: "web", date: "2026-12-01", text: "t", truncated: false }, { id: 2, label: "[제보] 기자가 입력한 제보", origin: "paste", date: null, text: "t", truncated: false }],
       issues: [{ title: "정류장 온열의자 고장 잇따라", summary: "설치 1년 만에 고장", sourceIds: [1, 2], kinds: ["뉴스", "제보"], latest: "2026-12-01" }] });
     if (p === "/api/critique/draft") return ok({ ...article, id: "cr-1", kind: "critique" });
@@ -249,6 +252,18 @@ describe("화면", () => {
     await page.close();
   });
 
+  it("2시 모음: 기관별 묶음과 선택해서 초안 만들기", async () => {
+    const page = await browser.newPage();
+    await mockApi(page, { role: "member" });
+    await page.goto(BASE + "/digest");
+    await page.getByRole("heading", { name: /12월 3일 오후 2시 보도자료 모음/ }).waitFor();
+    await page.getByRole("heading", { name: /무안군청/ }).waitFor();
+    await page.getByRole("checkbox", { name: "[보도자료] 수협 위판액" }).check();
+    await page.getByRole("button", { name: "선택한 보도자료로 기사 초안 만들기" }).click();
+    await page.waitForURL("**/articles/art-1");
+    await page.close();
+  });
+
   it("일반 회원에게는 운영자·설정 메뉴가 없다", async () => {
     const page = await browser.newPage();
     await mockApi(page, { role: "member" });
@@ -262,7 +277,7 @@ describe("화면", () => {
   it("휴대폰 폭(390px)에서 가로 스크롤이 없다", async () => {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await mockApi(page);
-    for (const url of ["/", "/articles/art-1", "/settings", "/upload", "/agencies", "/account", "/login", "/signup", "/style", "/admin", "/admin/config", "/admin/crawl", "/admin/backup", "/plans", "/ad/new", "/critique"]) {
+    for (const url of ["/", "/articles/art-1", "/settings", "/upload", "/agencies", "/account", "/login", "/signup", "/style", "/admin", "/admin/config", "/admin/crawl", "/admin/backup", "/plans", "/ad/new", "/critique", "/digest"]) {
       await page.goto(BASE + url);
       await page.waitForLoadState("load");
       await page.waitForTimeout(800);
