@@ -15,6 +15,7 @@ export default function PlansPage() {
   useEffect(() => { api<Plans>("/api/plans").then(setP).catch((e) => setError((e as Error).message)); }, []);
   if (error) return <div className="error">{error}</div>;
   if (!p || !me) return <p className="muted">불러오는 중…</p>;
+  if (me.mode === "solo") return <div className="card narrow">지금은 혼자 쓰는 테스트 모드라서 요금제 없이 모든 기능을 쓸 수 있어요.</div>;
   const paid = me.user.plan === "paid";
 
   return (

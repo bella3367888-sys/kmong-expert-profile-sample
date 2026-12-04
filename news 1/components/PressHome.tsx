@@ -78,7 +78,7 @@ export default function PressHome({ me }: { me: Me }) {
       <div className="row">
         <h1 style={{ margin: 0 }}>보도자료</h1>
         <span className="spacer" />
-        {data && <UsageBadge usage={data.usage} />}
+        {data && me.mode !== "solo" && <UsageBadge usage={data.usage} />}
       </div>
 
       <div className="card stack">

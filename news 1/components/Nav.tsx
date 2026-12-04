@@ -29,7 +29,7 @@ export default function Nav() {
         <>
           <Link href="/settings">설정</Link>
           <Link href="/agencies">출입처</Link>
-          <Link href="/admin">운영자</Link>
+          <Link href={me?.mode === "solo" ? "/admin/crawl" : "/admin"}>운영자</Link>
         </>
       )}
       {user && <button className="link-button" onClick={logout}>로그아웃</button>}

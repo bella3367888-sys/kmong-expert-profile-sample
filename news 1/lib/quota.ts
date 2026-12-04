@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { getConfig } from "./config";
 import { getDb } from "./db";
+import { isSolo } from "./mode";
 import { QuotaError } from "./httpErrors";
 import type { UsageSummary } from "./quotaTypes";
 import type { User } from "./users";
@@ -50,6 +51,7 @@ export function monthlyCost(): { total: number; byUser: Record<string, number> }
 
 /** 한도를 확인하고 1건을 예약한다. 작업이 실패하면 release(), 성공하면 commit(). */
 export function reserve(user: User, kind: QuotaKind): Reservation {
+  if (isSolo()) return { id: randomUUID(), commit: () => {}, release: () => {} }; // 혼자 쓰는 모드: 한도 없음
   const cfg = getConfig();
   const db = getDb();
   const paid = user.plan === "paid";
@@ -140,6 +142,7 @@ export type BudgetKind = keyof (typeof BUDGET_DAILY)["free"];
 
 /** 하루 한도와 (무료 사용자는) 월 비용 상한을 확인한다. */
 export function assertBudget(user: User, kind: BudgetKind): void {
+  if (isSolo()) return;
   const paid = user.plan === "paid";
   if (!paid && monthlyCost().total >= getConfig().monthly_cost_cap_usd) {
     throw new QuotaError("이번 달 무료 사용량이 모두 찼어요. 다음 달에 다시 열리거나 유료로 이용할 수 있어요.");

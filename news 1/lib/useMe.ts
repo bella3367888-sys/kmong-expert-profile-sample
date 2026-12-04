@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import type { PublicUser } from "./publicUser";
 
-export type Me = { user: PublicUser; usage?: import("./quotaTypes").UsageSummary };
+export type Me = { user: PublicUser; usage?: import("./quotaTypes").UsageSummary; mode?: "solo" | "service" };
 
 let cache: Promise<Me | null> | null = null;
 

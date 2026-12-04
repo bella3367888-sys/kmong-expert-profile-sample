@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { getDb } from "./db";
 import { BadRequestError } from "./httpErrors";
+import { isSolo } from "./mode";
 import { hashPassword } from "./password";
 
 export type Role = "admin" | "member";
@@ -62,6 +63,9 @@ export async function createUser(input: SignupInput): Promise<User> {
   if (String(input.password ?? "").length < 8) throw new BadRequestError("비밀번호는 8자 이상으로 정해 주세요.");
   if (!name || !outlet) throw new BadRequestError("이름과 소속 매체를 입력해 주세요.");
   if (findUserByEmail(email)) throw new BadRequestError("이미 가입된 이메일이에요.");
+  if (isSolo() && (getDb().prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number }).n > 0) {
+    throw new BadRequestError("지금은 혼자 쓰는 모드라서 추가 가입을 받지 않아요.");
+  }
   const db = getDb();
   const pwHash = await hashPassword(String(input.password));
   const id = randomUUID();

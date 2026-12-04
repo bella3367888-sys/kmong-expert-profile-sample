@@ -45,7 +45,7 @@ export default function AccountPage() {
       <div className="card stack">
         <div><b>{u.name}</b> · {u.outlet}</div>
         <div className="muted small">{u.email} · 출입 지역: {u.regions.join(", ") || "없음"}</div>
-        <div className="small">요금제: <b>{u.plan === "paid" ? "유료" : "무료"}</b></div>
+        {me.mode !== "solo" && <div className="small">요금제: <b>{u.plan === "paid" ? "유료" : "무료"}</b></div>}
       </div>
       <div className="card stack">
         <h2>내 전용 수신 주소</h2>

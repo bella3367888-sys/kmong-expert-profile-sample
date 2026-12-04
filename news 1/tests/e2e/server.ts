@@ -13,7 +13,7 @@ export async function setup() {
   proc = spawn(process.execPath, [path.resolve(__dirname, "../../node_modules/next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", String(PORT)], {
     detached: true,
     cwd: path.resolve(__dirname, "../.."),
-    env: { ...process.env, NW_DB_PATH: path.join(dir, "e.db"), NW_SETTINGS_PATH: path.join(dir, "s.json"), NW_DATA_DIR: dir, NW_SCHEDULER: "off" },
+    env: { ...process.env, NW_DB_PATH: path.join(dir, "e.db"), NW_SETTINGS_PATH: path.join(dir, "s.json"), NW_DATA_DIR: dir, NW_SCHEDULER: "off", NW_MODE: "service" },
     stdio: "ignore",
   });
   for (let i = 0; i < 120; i++) {
