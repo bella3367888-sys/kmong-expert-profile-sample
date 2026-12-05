@@ -24,7 +24,7 @@ describe("precheck", () => {
     expect(precheck({ text: "행사가 열렸다.", sourceIds: [] }, [])).toMatchObject({ status: "unsupported", note: "출처 없음" });
   });
   it("바뀐 금액", () => {
-    expect(precheck({ text: "위판액은 1,243억원이다.", sourceIds: [1] }, [src(1, "위판액 1,234억원")])?.note).toBe("출처에 없는 수치: 1243");
+    expect(precheck({ text: "위판액은 1,243억원이다.", sourceIds: [1] }, [src(1, "위판액 1,234억원")])?.note).toBe("출처에 없는 수치: 1,243억");
   });
   it("바뀐 비율", () => {
     expect(precheck({ text: "21% 늘었다.", sourceIds: [1] }, [src(1, "12% 증가")])?.status).toBe("unsupported");
@@ -68,7 +68,7 @@ describe("verifyDraft", () => {
   it("제목 수치가 출처에 없으면 확인 항목에 추가", async () => {
     claudeJson.mockResolvedValue({ results: [] });
     const out = await verifyDraft({ ...draft, headline: "위판액 1,500억" }, sources);
-    expect(out.checkItems).toContain("제목에 출처에 없는 수치: 1500");
+    expect(out.checkItems).toContain("제목에 출처에 없는 수치: 1,500억");
   });
 
   it("모든 문장이 숫자 검사에서 걸리면 AI를 부르지 않는다", async () => {

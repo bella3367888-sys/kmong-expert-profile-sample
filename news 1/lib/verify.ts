@@ -2,22 +2,16 @@ import { z } from "zod";
 import { claudeJson } from "./claude";
 import { VERIFY_SYSTEM } from "./prompts";
 import { maskPII } from "./privacy";
-import { numbersIn } from "./numbers";
+import { missingNumber, numbersIn } from "./numbers";
 
 export { numbersIn };
 import type { Draft, Sentence, Source } from "./types";
 
 
-function sourceNumbers(ids: number[], sources: Source[]): Set<string> {
-  const set = new Set<string>();
-  for (const s of sources) if (ids.includes(s.id)) numbersIn(s.text).forEach((n) => set.add(n));
-  return set;
-}
 
 export function precheck(s: Sentence, sources: Source[]): Sentence | null {
   if (s.sourceIds.length === 0) return { ...s, status: "unsupported", note: "출처 없음" };
-  const known = sourceNumbers(s.sourceIds, sources);
-  const missing = numbersIn(s.text).find((n) => !known.has(n));
+  const missing = missingNumber(s.text, sources.filter((x) => s.sourceIds.includes(x.id)).map((x) => x.text));
   if (missing) return { ...s, status: "unsupported", note: `출처에 없는 수치: ${missing}` };
   return null;
 }
@@ -51,10 +45,9 @@ export async function verifyDraft(draft: Draft, sources: Source[]): Promise<Draf
     }
   }
 
-  const allNumbers = sourceNumbers(sources.map((s) => s.id), sources);
   const checkItems = draft.checkItems.filter((c) => !c.startsWith("제목에 출처에 없는 수치") && !c.startsWith("부제에 출처에 없는 수치"));
   for (const [label, text] of [["제목", draft.headline], ["부제", draft.subhead]] as const) {
-    const missing = numbersIn(text).find((n) => !allNumbers.has(n));
+    const missing = missingNumber(text, sources.map((x) => x.text));
     if (missing) checkItems.push(`${label}에 출처에 없는 수치: ${missing}`);
   }
 
