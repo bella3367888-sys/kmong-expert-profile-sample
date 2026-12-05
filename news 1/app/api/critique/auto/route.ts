@@ -36,7 +36,7 @@ export async function POST(req: Request) {
     const verified = await withQuota(user, "critique", () =>
       withMeter({ userId: user.id, kind: "critique" }, async () => verifyDraft(await writeCritiqueDraft(found.sources, issues[0], { length, style }), found.sources)),
     );
-    const draft = { ...verified, body: [...verified.body, { text: "[반론 — 출고 전 전화 확인 필수]", sourceIds: [], status: "partial" as const, note: "반론 취재 후 기입" }] };
+    const draft = { ...verified, body: [...verified.body, { text: `[반론 확인 구간: ${target} 홍보팀/담당부서 질의 필요]`, sourceIds: [], status: "partial" as const, note: "출고 전 반론 확인" }] };
     const article: Article = {
       id: randomUUID(), userId: user.id, kind: "critique", agencyId: null, title: draft.headline || issues[0].title, createdAt: new Date().toISOString(),
       length, sources: found.sources, photos: [], draft,

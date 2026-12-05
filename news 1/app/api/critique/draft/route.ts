@@ -31,7 +31,7 @@ export async function POST(req: Request) {
     );
     const draft = {
       ...verified,
-      body: [...verified.body, { text: "[반론 — 출고 전 전화 확인 필수]", sourceIds: [], status: "partial" as const, note: "반론 취재 후 기입" }],
+      body: [...verified.body, { text: `[반론 확인 구간: ${session.input.agency} 홍보팀/담당부서 질의 필요]`, sourceIds: [], status: "partial" as const, note: "출고 전 반론 확인" }],
     };
     const article: Article = {
       id: randomUUID(), userId: user.id, kind: "critique", agencyId: null, title: draft.headline || issue.title, createdAt: new Date().toISOString(),

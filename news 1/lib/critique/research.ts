@@ -5,7 +5,11 @@ import { RESEARCH_SYSTEM } from "../prompts";
 import type { Source } from "../types";
 
 /** 공식 기록으로 인정하는 누리집: 정부·지자체·의회·국회(.go.kr)와 중앙회·공공 금융기관. */
-const OFFICIAL_HOSTS = ["suhyup.co.kr", "nonghyup.com", "cu.co.kr", "nfcf.or.kr", "kfcc.co.kr", "fss.or.kr", "korea.kr", "kosis.kr", "forest.or.kr", "nfcf.co.kr"];
+const OFFICIAL_HOSTS = [
+  "suhyup.co.kr", "nonghyup.com", "cu.co.kr", "nfcf.or.kr", "kfcc.co.kr", "fss.or.kr", "korea.kr", "kosis.kr", "forest.or.kr",
+  "hira.or.kr", "nhis.or.kr", "kosha.or.kr", "kcomwel.or.kr", "kalis.or.kr", "kistec.or.kr",
+];
+// 빅카인즈(bigkinds.or.kr)는 언론 기사 모음이라 근거로 쓰지 않는다.
 
 export function isOfficialUrl(url: string): boolean {
   try {

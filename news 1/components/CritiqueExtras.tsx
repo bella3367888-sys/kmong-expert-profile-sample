@@ -26,7 +26,7 @@ export default function CritiqueExtras({ draft }: { draft: Draft }) {
           <ul>{fu.map((f) => <li key={f}>{f}</li>)}</ul>
         </>
       )}
-      <p className="muted small">기사 끝의 &ldquo;[반론 — 출고 전 전화 확인 필수]&rdquo; 자리는 기관 답변을 받은 뒤 문장 편집으로 채워 주세요. 익명 관계자 인용은 넣지 않았어요 — 실제 취재한 발언만 넣어 주세요.</p>
+      <p className="muted small">기사 끝의 &ldquo;[반론 확인 구간]&rdquo; 자리는 기관 답변을 받은 뒤 문장 편집으로 채워 주세요. 익명 관계자 인용은 넣지 않았어요 — 실제 취재한 발언만 넣어 주세요.</p>
     </section>
   );
 }

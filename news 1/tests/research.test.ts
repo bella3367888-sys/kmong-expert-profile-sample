@@ -42,6 +42,8 @@ describe("공식 기록 찾기", () => {
     expect(isOfficialUrl("https://news.example.com/a")).toBe(false);
     expect(isOfficialUrl("https://blog.naver.com/a")).toBe(false);
     expect(isOfficialUrl("https://evil.go.kr.example.com/a")).toBe(false);
+    for (const u of ["https://isealove.suhyup.co.kr/x", "https://www.hira.or.kr/x", "https://www.fss.or.kr/x", "https://www.kfcc.co.kr/x", "https://www.kosha.or.kr/x", "https://www.law.go.kr/x", "https://www.nhis.or.kr/x"]) expect(isOfficialUrl(u), u).toBe(true);
+    expect(isOfficialUrl("https://www.bigkinds.or.kr/x")).toBe(false);
   });
 
   it("웹 검색으로 찾은 근거 중 공식 기록만 자료로 만든다 (언론 기사는 뺀다)", async () => {
@@ -53,6 +55,7 @@ describe("공식 기록 찾기", () => {
     expect(calls[0]).toMatchObject({ model: "claude-opus-5-5" });
     expect(JSON.stringify(calls[0].tools)).toContain("web_search_20260209");
     expect(String(calls[0].system)).toContain("언론");
+    for (const site of ["bai.go.kr", "lofin365.go.kr", "g2b.go.kr", "open.go.kr", "fss.or.kr", "hira.or.kr", "acrc.go.kr", "제재내용 공시", "행정처분"]) expect(String(calls[0].system), site).toContain(site);
   });
 
   it("검색이 길어져 멈추면(pause_turn) 이어서 요청한다", async () => {
@@ -85,6 +88,7 @@ describe("지적기사 바로 만들기 API", () => {
     const out = await res.json();
     expect(out.article.kind).toBe("critique");
     expect(out.article.draft.agencyQuestions).toEqual(["절차 누락 경위는?"]);
+    expect(out.article.draft.body.at(-1).text).toBe("[반론 확인 구간: 목포수협 홍보팀/담당부서 질의 필요]");
     expect(out.article.sources[0].url).toBe("https://www.suhyup.co.kr/sanction/1");
     expect(out.otherIssues.map((i: { title: string }) => i.title)).toEqual(["두 번째 사안"]);
     expect(out.sessionId).toBeTruthy();
@@ -99,5 +103,14 @@ describe("지적기사 바로 만들기 API", () => {
     expect(res.status).toBe(422);
     expect((await res.json()).error).toContain("공식 기록");
     spy.mockRestore();
+  });
+});
+
+describe("지적기사 표현 점검 (매뉴얼 4장)", async () => {
+  const { checkCritiqueExpressions } = await import("@/lib/critique/expressions");
+  it("단정·감정 수식어를 짚는다", () => {
+    const r = checkCritiqueExpressions("조합의 비리와 고의적 은폐가 드러나 충격을 주고 있다. 불법 자행");
+    for (const w of ["비리", "고의적 은폐", "충격", "불법 자행"]) expect(r.some((x) => x.includes(`'${w}'`)), w).toBe(true);
+    expect(checkCritiqueExpressions("경고 처분을 받았다는 지적이 나왔다")).toEqual([]);
   });
 });

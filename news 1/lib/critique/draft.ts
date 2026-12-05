@@ -3,6 +3,7 @@ import { claudeJson } from "../claude";
 import { maskPII } from "../privacy";
 import { CRITIQUE_SYSTEM, LENGTH_LABEL } from "../prompts";
 import { formatSources } from "../sourceText";
+import { checkCritiqueExpressions } from "./expressions";
 import type { Draft, Length, Sentence, Source } from "../types";
 import type { Issue } from "./issues";
 
@@ -24,7 +25,8 @@ export async function writeCritiqueDraft(sources: Source[], issue: Issue, opts: 
   const list = (xs: string[]) => xs.map((x) => maskPII(x.trim())).filter(Boolean);
   return {
     headline: maskPII(raw.headline.trim()), subhead: maskPII(raw.subhead.trim()), lead: clean(raw.lead),
-    body: raw.body.map(clean).filter((s) => s.text), checkItems: list(raw.checkItems),
+    body: raw.body.map(clean).filter((s) => s.text),
+    checkItems: [...checkCritiqueExpressions([raw.headline, raw.subhead, raw.lead.text, ...raw.body.map((b) => b.text)].join("\n")), ...list(raw.checkItems)],
     agencyQuestions: list(raw.agencyQuestions), followUps: list(raw.followUps),
   };
 }
