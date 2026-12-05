@@ -261,23 +261,27 @@ function renderCritique() {
 
 // ── 내 문체 ──
 function renderStyle() {
-  const s = style.samples?.length ? style.samples : ["", "", ""];
+  let draft = null; try { draft = JSON.parse(localStorage.getItem("nw_style_draft") || "null"); } catch {}
+  const s = Array.isArray(draft) && draft.some((x) => x.trim()) ? draft : style.samples?.length ? style.samples : ["", "", ""];
   app.innerHTML = `<h1>내 문체</h1><p class="sub">예전에 쓴 기사를 3편 이상 붙여넣어 두면 [내 기사로]와 지적기사가 내가 쓴 것처럼 나와요. 내 계정에만 저장돼요.</p>
     ${s.map((x, i) => `<label class="f"><span>기사 ${i + 1}</span><textarea rows="5" data-s="${i}">${esc(x)}</textarea></label>`).join("")}
     <div class="row"><button id="add">칸 추가</button><span class="sp"></span><button class="primary" id="save">저장</button></div><p class="sub" id="smsg" style="margin-top:8px"></p>`;
   const collect = () => [...app.querySelectorAll("[data-s]")].map((t) => t.value);
+  app.querySelectorAll("[data-s]").forEach((t) => t.oninput = () => { try { localStorage.setItem("nw_style_draft", JSON.stringify(collect())); } catch {} });
   document.getElementById("add").onclick = () => { style.samples = [...collect(), ""]; renderStyle(); };
   document.getElementById("save").onclick = async () => {
     style.samples = collect().filter((x) => x.trim()).slice(0, 10);
-    try { if (db && me) await db.doc(`data/users/${me}/prefs/style`).set({ samples: style.samples, updatedAt: new Date().toISOString() }); document.getElementById("smsg").textContent = `기사 ${style.samples.length}편을 저장했어요.`; }
-    catch { document.getElementById("smsg").textContent = "저장하지 못했어요. 다시 눌러 주세요."; }
+    const msg = document.getElementById("smsg");
+    if (!db || !me) { msg.textContent = "Claude에 로그인한 상태(Claude 앱이나 claude.ai)에서 열어야 저장돼요."; return; }
+    try { await db.doc(`data/users/${me}/style`).set({ samples: style.samples, updatedAt: new Date().toISOString() }); msg.textContent = `기사 ${style.samples.length}편을 저장했어요.`; try { localStorage.removeItem("nw_style_draft"); } catch {} }
+    catch (e) { msg.textContent = "저장하지 못했어요. 다시 눌러 주세요." + (e && e.message ? ` (${e.message})` : ""); }
   };
 }
 
 // ── 저장한 기사 ──
 async function saveArticle(a) {
   articles.unshift(a);
-  try { if (db && me) await db.collection(`data/users/${me}/articles`).add(a); } catch { /* 화면에는 남김 */ }
+  try { if (db && me) await db.collection(`data/users/${me}/articles/items`).add(a); } catch { /* 화면에는 남김 */ }
 }
 function renderSaved() {
   if (!articles.length) { app.innerHTML = `<h1>저장한 기사</h1><div class="card">아직 만든 기사가 없어요.</div>`; return; }
@@ -293,9 +297,9 @@ function renderSaved() {
     const user = await claude.use("user");
     me = user ? await user.id() : null;
     if (db && me) {
-      const st = await db.doc(`data/users/${me}/prefs/style`).get().catch(() => null);
+      const st = await db.doc(`data/users/${me}/style`).get().catch(() => null);
       if (st?.exists) style = st.data();
-      const snap = await db.collection(`data/users/${me}/articles`).orderBy("createdAt", "desc").limit(50).get().catch(() => null);
+      const snap = await db.collection(`data/users/${me}/articles/items`).orderBy("createdAt", "desc").limit(50).get().catch(() => null);
       if (snap) articles = snap.docs.map((x) => x.data()).filter(Boolean);
     }
   } catch { /* 밖에서 열면 기능 없이 보여 줌 */ }
