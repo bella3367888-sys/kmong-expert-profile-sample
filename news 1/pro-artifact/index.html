@@ -246,17 +246,30 @@ function critiquePrompt(target, kw) {
 형식: 제목(기관·수치·문제점) / 부제 2줄 / 리드 한 문장 / 본문(팩트·수치 → 맥락·공익 → 감독기관·제도 과제) / [반론 확인 구간: ${target} 홍보팀/담당부서 질의 필요] / 반론 질문 3~6개 / 근거 링크 목록.${kw ? `\n관심 키워드: ${kw}` : ""}${style.samples?.length ? "\n문체: 아래 내 예전 기사의 형식만 따라 줘(사실은 가져오지 말 것).\n" + style.samples.filter((s) => s.trim()).slice(0, 2).map((s) => s.slice(0, 1200)).join("\n---\n") : ""}`;
 }
 function renderCritique() {
-  app.innerHTML = `<h1>지적기사</h1><p class="sub">기관 이름을 넣고 누르면 Claude 채팅이 열려서 공식 기록을 웹 검색해 초안을 써요(Pro 사용량).</p>
+  app.innerHTML = `<h1>지적기사</h1><p class="sub">기관 이름을 넣고 [요청문 복사]를 누른 뒤, Claude 새 채팅에 붙여넣으면 공식 기록을 웹 검색해 초안을 써요(Pro 사용량).</p>
     <div class="card"><label class="f"><span>지자체나 출입처 이름</span><input id="ct" placeholder="예: 목포수협"></label>
     <div class="chips">${["목포수협", "신안군", "목포시", "무안군", "목포해양경찰서"].map((x) => `<button data-ex="${x}">${x}</button>`).join("")}</div>
     <label class="f"><span>키워드 (선택)</span><input id="ck" placeholder="예: 대출, 연도교 분담금"></label>
-    <div class="row"><a class="btn primary" id="go" href="#" target="_blank" rel="noreferrer">Claude에서 지적기사 쓰기</a><button id="cpq">요청문 복사</button></div>
-    <p class="sub" id="cmsg" style="margin-top:8px">Claude 채팅에서 <b>웹 검색</b>이 켜져 있어야 해요. 반론 확인 전에는 출고하지 마세요.</p></div>`;
-  const update = () => { const t = document.getElementById("ct").value.trim(); const go = document.getElementById("go"); go.href = t ? "https://claude.ai/new?q=" + encodeURIComponent(critiquePrompt(t, document.getElementById("ck").value.trim())) : "#"; };
-  app.querySelectorAll("[data-ex]").forEach((b) => b.onclick = () => { document.getElementById("ct").value = b.dataset.ex; update(); });
-  document.getElementById("ct").oninput = update; document.getElementById("ck").oninput = update;
-  document.getElementById("go").onclick = (e) => { if (!document.getElementById("ct").value.trim()) { e.preventDefault(); document.getElementById("cmsg").textContent = "기관 이름을 먼저 넣어 주세요."; } };
-  document.getElementById("cpq").onclick = async () => { const t = document.getElementById("ct").value.trim(); if (!t) return; try { await navigator.clipboard.writeText(critiquePrompt(t, document.getElementById("ck").value.trim())); document.getElementById("cmsg").textContent = "복사했어요. Claude 채팅에 붙여넣으세요."; } catch { document.getElementById("cmsg").textContent = "복사가 막혔어요."; } };
+    <button class="primary" id="cpq" style="width:100%;justify-content:center">요청문 복사</button>
+    <p class="sub" id="cmsg" style="margin-top:8px"></p><div id="manual"></div></div>
+    <div class="card"><h2>복사한 다음</h2><ol>
+      <li>이 화면 왼쪽 위 <b>집 모양(홈)</b>을 눌러 Claude로 돌아가요.</li>
+      <li><b>새 채팅</b>을 열고 입력창을 길게 눌러 <b>붙여넣기</b> → 보내기.</li>
+      <li>입력창 옆 설정에서 <b>웹 검색</b>이 켜져 있는지 확인해요.</li>
+      <li>초안이 나오면 반론을 직접 확인한 뒤 출고해요.</li></ol></div>`;
+  const msg = document.getElementById("cmsg");
+  app.querySelectorAll("[data-ex]").forEach((b) => b.onclick = () => { document.getElementById("ct").value = b.dataset.ex; });
+  document.getElementById("cpq").onclick = async () => {
+    const t = document.getElementById("ct").value.trim();
+    if (!t) { msg.textContent = "기관 이름을 먼저 넣어 주세요."; return; }
+    const text = critiquePrompt(t, document.getElementById("ck").value.trim());
+    const manual = document.getElementById("manual"); manual.innerHTML = "";
+    try { await navigator.clipboard.writeText(text); msg.textContent = `"${t}" 요청문을 복사했어요. 아래 순서대로 Claude 새 채팅에 붙여넣으세요.`; }
+    catch {
+      msg.textContent = "자동 복사가 막혔어요. 아래 글을 길게 눌러 [전체 선택] → [복사] 해 주세요.";
+      const ta = document.createElement("textarea"); ta.rows = 8; ta.readOnly = true; ta.value = text; manual.appendChild(ta); ta.focus(); ta.select();
+    }
+  };
 }
 
 // ── 내 문체 ──
